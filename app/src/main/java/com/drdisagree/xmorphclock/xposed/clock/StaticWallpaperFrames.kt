@@ -3,6 +3,7 @@ package com.drdisagree.xmorphclock.xposed.clock
 import android.annotation.SuppressLint
 import android.app.WallpaperManager
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Handler
 import android.os.Looper
@@ -27,6 +28,8 @@ internal object StaticWallpaperFrames {
     fun capture(context: Context, onBitmap: (Context, StaticWallpaper) -> Unit) {
         WallpaperCapture.execute { load(context)?.let { onBitmap(context, it) } }
     }
+
+    fun decode(context: Context): Bitmap? = load(context)?.bitmap
 
     @SuppressLint("MissingPermission")
     private fun load(context: Context): StaticWallpaper? = try {

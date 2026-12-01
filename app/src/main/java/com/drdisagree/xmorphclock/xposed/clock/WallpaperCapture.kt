@@ -43,8 +43,6 @@ internal object WallpaperCapture {
     private const val DRAW_FRAME = "drawFrameOnCanvas"
     private const val OFFSETS_CHANGED = "doOffsetsChanged"
     private const val DIM_AMOUNT = "mWallpaperDimAmount"
-    private const val DRAW = "drawFrame"
-    private const val DRAW_INTERNAL = "drawFrameInternal"
     private const val FLAGS = "getWallpaperFlags"
     private const val DISPLAY_CONTEXT = "getDisplayContext"
     private const val SURFACE_HOLDER = "getSurfaceHolder"
@@ -126,6 +124,9 @@ internal object WallpaperCapture {
 
     @Volatile
     private var lastBitmap: String? = null
+
+    @Volatile
+    private var drawnStamp: String? = null
     private var receiving = false
 
     private val requestReceiver = object : BroadcastReceiver() {
@@ -157,20 +158,40 @@ internal object WallpaperCapture {
             StaticWallpaperFrames.capture(context, ::processStatic)
             return
         }
-        redraw()
+        reload()
     }
 
     fun setView(next: FloatArray?, fresh: Boolean = false) {
         if (next.contentEquals(view) && (!fresh || viewOwner == lastBitmap)) return
         view = next
         viewOwner = if (next != null) lastBitmap else null
-        if (canvasEngine) executor.execute { runCatching { redraw() } }
+        if (canvasEngine) executor.execute { runCatching { reload() }.onFailure { HookEnv.log("Wallpaper reload failed", it) } }
     }
 
-    private fun redraw() {
+    private fun reload() {
         val engine = engineRef?.get() ?: return
-        val redraw = engine.javaClass.findMethod(DRAW) { it.parameterCount == 0 } ?: engine.javaClass.findMethod(DRAW_INTERNAL) { it.parameterCount == 0 } ?: return
-        mainHandler.post { runCatching { redraw.invoke(engine) } }
+        val context = engine.callMethod(DISPLAY_CONTEXT) as? Context ?: return
+        val bitmap = StaticWallpaperFrames.decode(context) ?: return
+        capture(engine, bitmap)
+    }
+
+    private fun capture(engine: Any, bitmap: Bitmap) {
+        try {
+            process(engine, bitmap)
+        } catch (throwable: Throwable) {
+            drawnStamp = null
+            HookEnv.log("Wallpaper capture failed", throwable)
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun stampOf(engine: Any): String? {
+        val context = engine.callMethod(DISPLAY_CONTEXT) as? Context ?: return null
+        val display = context.getSystemService(WindowManager::class.java)?.currentWindowMetrics?.bounds ?: return null
+        val manager = WallpaperManager.getInstance(context)
+        return "${manager.getWallpaperId(WallpaperManager.FLAG_LOCK)}/${manager.getWallpaperId(WallpaperManager.FLAG_SYSTEM)}@${display.flattenToString()}"
     }
 
     fun addListener(listener: () -> Unit) {
@@ -206,9 +227,12 @@ internal object WallpaperCapture {
             if (!isLock(engine)) return@hookAfter
             engineRef = WeakReference(engine)
             updateScale(engine)
+            val stamp = runCatching { stampOf(engine) }.getOrNull()
+            if (stamp != null && stamp == drawnStamp && frame != null) return@hookAfter
             val source = (chain.args.getOrNull(0) as? Bitmap)?.takeUnless { it.isRecycled } ?: return@hookAfter
             val copy = runCatching { source.copy(Bitmap.Config.ARGB_8888, false) }.getOrNull() ?: return@hookAfter
-            executor.execute { runCatching { process(engine, copy) }.onFailure { HookEnv.log("Wallpaper capture failed", it) } }
+            drawnStamp = stamp
+            executor.execute { capture(engine, copy) }
         }
     }
 
@@ -332,7 +356,7 @@ internal object WallpaperCapture {
         val uri = WallpaperContract.FRAME_URI.toUri()
         if (context.packageManager.resolveContentProvider(uri.authority ?: return, 0) == null) return
         val stream = context.contentResolver.openOutputStream(uri, WRITE_TRUNCATE) ?: return
-        stream.use { rendered.compress(Bitmap.CompressFormat.PNG, FULL_QUALITY, it) }
+        stream.use { rendered.compress(Bitmap.CompressFormat.WEBP_LOSSY, FRAME_QUALITY, it) }
         context.sendBroadcast(
             Intent(WallpaperContract.ACTION_FRAME)
                 .setPackage(BuildConfig.APPLICATION_ID)
@@ -449,7 +473,7 @@ internal object WallpaperCapture {
         return "${bitmap.width}x${bitmap.height}:" + crc.value
     }
 
-    private const val FULL_QUALITY = 100
+    private const val FRAME_QUALITY = 90
     private const val WRITE_TRUNCATE = "wt"
     private const val SAMPLES = 64
     private const val VIEW_SLACK = 0.01f
