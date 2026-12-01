@@ -258,12 +258,27 @@ class WallpaperSource(private val context: Context) {
     private suspend fun measuredTransforms(): List<WallpaperTransform> {
         val dump = RootShell.read(TRANSFORM_COMMAND) { it.readBytes().decodeToString() }.orEmpty()
         val blocks = dump.split(BLOCK_SEPARATOR).filter { WALLPAPER_LAYER.containsMatchIn(it) && TRANSFORM.containsMatchIn(it) }
-        val ranked = blocks.sortedWith(compareBy({ !it.contains(WALLPAPER_FLAG) }, { it.contains(INVISIBLE) }))
+        val lockLayers = lockLayerIds()
+        val owned = blocks.filter { it.substringBefore(']') in lockLayers }.ifEmpty { blocks }
+        val ranked = owned.sortedWith(compareBy({ !it.contains(WALLPAPER_FLAG) }, { it.contains(INVISIBLE) }))
         return ranked.mapNotNull { layer ->
             TRANSFORM.find(layer)?.destructured?.let { (sx, sy, tx, ty) ->
                 WallpaperTransform(sx.toFloat(), sy.toFloat(), tx.toFloat(), ty.toFloat())
             }
         }
+    }
+
+    private suspend fun lockLayerIds(): Set<String> {
+        val tokens = RootShell.read(TOKENS_COMMAND) { it.readBytes().decodeToString() }.orEmpty()
+        val token = LOCK_TOKEN.find(tokens)?.groupValues?.get(1) ?: return emptySet()
+        val tree = RootShell.read(TREE_COMMAND.format(token)) { it.readBytes().decodeToString() }.orEmpty().lines()
+        val root = tree.indexOfFirst { it.contains("$TOKEN_NAME{$token}") }
+        if (root < 0) return emptySet()
+        val depth = tree[root].indexOf(TOKEN_NAME)
+        return tree.drop(root + 1)
+            .takeWhile { line -> TREE_NODE.find(line)?.let { it.range.last >= depth } == true }
+            .mapNotNull { LAYER_ID.find(it)?.groupValues?.get(1) }
+            .toSet()
     }
 
     private fun saveLockTransform(id: String, transform: WallpaperTransform) {
@@ -337,6 +352,12 @@ private const val ANDROID = "android"
 private const val MAX_SANE_SCALE = 2f
 private const val TRANSFORM_COMMAND = "dumpsys SurfaceFlinger 2>/dev/null | grep -E -B4 -A3 'IS_WALLPAPER|WallpaperService-|wallpapers\\.ImageWallpaper#'"
 private const val BLOCK_SEPARATOR = "Layer ["
+private const val TOKEN_NAME = "WallpaperWindowToken"
+private const val TOKENS_COMMAND = "dumpsys window tokens 2>/dev/null | grep $TOKEN_NAME"
+private const val TREE_COMMAND = "dumpsys SurfaceFlinger 2>/dev/null | grep -A12 '$TOKEN_NAME{%s}'"
+private val LOCK_TOKEN = Regex("$TOKEN_NAME\\{(\\w+) showWhenLocked=true\\}")
+private val TREE_NODE = Regex("[├└]─ ")
+private val LAYER_ID = Regex("#(\\d+) ")
 private const val WALLPAPER_FLAG = "IS_WALLPAPER"
 private val WALLPAPER_LAYER = Regex("IS_WALLPAPER|WallpaperService-|wallpapers\\.ImageWallpaper#")
 private const val INVISIBLE = "invisible reason"
