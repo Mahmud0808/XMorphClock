@@ -23,7 +23,11 @@ internal class DepthPainter {
 
     fun draw(view: View, canvas: Canvas, clip: Boolean) {
         val bitmap = DepthOverlay.subject ?: return
-        val asleep = max(ClockSignals.aodProgress, ClockSignals.sleepProgress)
+        val asleep = when {
+            ClockSignals.isAmbient -> max(ClockSignals.aodProgress, ClockSignals.sleepProgress)
+            ClockSignals.sleepProgress >= 1f -> 1f
+            else -> 0f
+        }
         val alpha = DepthOverlay.opacity * (1f - asleep / FADE).coerceIn(0f, 1f) * ScrimTracker.fade()
         if (alpha <= 0f) return
         val (screenWidth, screenHeight) = DepthOverlay.windowSize
