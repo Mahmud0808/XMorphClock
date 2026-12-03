@@ -19,7 +19,7 @@ internal class DepthLayer(context: Context) : View(context) {
     }
 
     override fun onDraw(canvas: Canvas) {
-        if (DepthOverlay.inClock) return
+        if (DepthOverlay.drawsInClock()) return
         painter.draw(this, canvas, clipToSelf)
     }
 }

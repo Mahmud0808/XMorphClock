@@ -9,5 +9,6 @@ data class ClockFace(
     val span: Int = 1,
     val id: Int = -1,
     val aodLarge: FaceNode? = null,
-    val aodSmall: FaceNode? = null
+    val aodSmall: FaceNode? = null,
+    val depthBehind: Set<String>? = null
 )

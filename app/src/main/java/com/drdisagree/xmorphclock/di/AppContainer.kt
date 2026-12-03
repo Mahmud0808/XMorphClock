@@ -191,7 +191,7 @@ class AppContainer(context: Context) {
     val observeDepthSettings = ObserveDepthSettingsUseCase(depthRepository)
     val observeDepthModel = ObserveDepthModelUseCase(depthRepository)
     val setDepthOpacity = SetDepthOpacityUseCase(depthRepository)
-    val setDepthWidgetsFront = SetDepthWidgetsFrontUseCase(depthRepository)
+    val setDepthWidgetsFront = SetDepthWidgetsFrontUseCase(depthRepository, settingsRepository, updateComposition)
     val observeDepthStatus = ObserveDepthStatusUseCase(depthRepository)
     val retryDepth = RetryDepthUseCase(depthRepository)
     val observeDepthSubject = ObserveDepthSubjectUseCase(depthRepository)

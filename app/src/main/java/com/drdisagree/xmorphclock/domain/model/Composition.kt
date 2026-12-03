@@ -2,7 +2,8 @@ package com.drdisagree.xmorphclock.domain.model
 
 data class Composition(
     val items: List<CompositionItem> = listOf(CompositionItem(id = 0, clock = true)),
-    val nextId: Int = 1
+    val nextId: Int = 1,
+    val behindDepth: Set<Int>? = null
 ) {
     val clockItem: CompositionItem?
         get() = items.firstOrNull { it.clock }
@@ -17,9 +18,9 @@ data class Composition(
     fun add(style: Int, large: FacePlacement?, small: FacePlacement?): Composition =
         copy(items = items + CompositionItem(id = nextId, style = style, large = large, small = small, smallLinked = true), nextId = nextId + 1)
 
-    fun remove(id: Int): Composition = copy(items = items.filterNot { it.id == id })
+    fun remove(id: Int): Composition = kept(items.filterNot { it.id == id })
 
-    fun removeStyle(style: Int): Composition = copy(items = items.filterNot { !it.clock && it.style == style })
+    fun removeStyle(style: Int): Composition = kept(items.filterNot { !it.clock && it.style == style })
 
     fun place(id: Int, state: ItemState, placement: FacePlacement): Composition =
         copy(items = items.map { if (it.id == id) it.with(state, placement) else it })
@@ -29,16 +30,58 @@ data class Composition(
         if (from < 0) return this
         val to = (from + steps).coerceIn(0, items.lastIndex)
         if (to == from) return this
-        return copy(items = items.toMutableList().apply { add(to, removeAt(from)) })
+        val moved = items.toMutableList().apply { add(to, removeAt(from)) }
+        val behind = behindDepth ?: return copy(items = moved)
+        return copy(items = moved, behindDepth = moved.take(behind.size).mapTo(LinkedHashSet()) { it.id })
+    }
+
+    fun depthOrdered(widgetsFront: Boolean): Composition = when {
+        behindDepth != null -> this
+        widgetsFront -> {
+            val clock = clockItem
+            copy(items = listOfNotNull(clock) + items.filterNot { it === clock }, behindDepth = setOfNotNull(clock?.id))
+        }
+
+        else -> copy(behindDepth = items.mapTo(LinkedHashSet()) { it.id })
+    }
+
+    fun depthPosition(id: Int): OrderPosition? {
+        val order = depthOrder() ?: return null
+        val index = order.indexOf(id)
+        return if (index < 0) null else OrderPosition(index, order.size)
+    }
+
+    fun moveAroundDepth(id: Int, steps: Int): Composition {
+        val order = depthOrder()?.toMutableList() ?: return move(id, steps)
+        val from = order.indexOf(id)
+        if (from < 0) return this
+        val to = (from + steps).coerceIn(0, order.lastIndex)
+        if (to == from) return this
+        order.add(to, order.removeAt(from))
+        val byId = items.associateBy { it.id }
+        val subject = order.indexOf(null)
+        return copy(items = order.mapNotNull { it?.let(byId::get) }, behindDepth = order.take(subject).filterNotNullTo(LinkedHashSet()))
+    }
+
+    private fun depthOrder(): List<Int?>? {
+        val behind = behindDepth ?: return null
+        val (back, front) = items.partition { it.id in behind }
+        return back.map { it.id } + null + front.map { it.id }
+    }
+
+    private fun kept(next: List<CompositionItem>, joined: Set<Int> = emptySet()): Composition {
+        val behind = behindDepth ?: return copy(items = next)
+        return copy(items = next, behindDepth = next.filter { it.id in behind || it.id in joined }.mapTo(LinkedHashSet()) { it.id })
     }
 
     fun group(ids: List<Int>, style: Int): Composition {
         val index = items.indexOfFirst { it.id in ids }
         if (index < 0) return this
         val linked = items.filter { it.id in ids }.all { it.followsLarge }
-        val kept = items.filterNot { it.id in ids }.toMutableList()
-        kept.add(index.coerceAtMost(kept.size), CompositionItem(id = nextId, style = style, smallLinked = linked))
-        return copy(items = kept, nextId = nextId + 1)
+        val rest = items.filterNot { it.id in ids }.toMutableList()
+        rest.add(index.coerceAtMost(rest.size), CompositionItem(id = nextId, style = style, smallLinked = linked))
+        val joined = if (behindDepth?.contains(items[index].id) == true) setOf(nextId) else emptySet()
+        return kept(rest, joined).copy(nextId = nextId + 1)
     }
 
     fun ungroup(id: Int, members: List<UngroupedItem>): Composition {
@@ -61,8 +104,9 @@ data class Composition(
             removeAt(index)
             addAll(index, created)
         }
-        return copy(items = next, nextId = nextId + members.size)
+        val joined = if (behindDepth?.contains(id) == true) created.mapTo(HashSet()) { it.id } else emptySet()
+        return kept(next, joined).copy(nextId = nextId + members.size)
     }
 
-    fun retain(available: Set<Int>): Composition = copy(items = items.filter { it.clock || it.style in available })
+    fun retain(available: Set<Int>): Composition = kept(items.filter { it.clock || it.style in available })
 }

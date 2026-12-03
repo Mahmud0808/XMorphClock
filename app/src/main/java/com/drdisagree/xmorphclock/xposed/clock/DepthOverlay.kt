@@ -2,6 +2,7 @@ package com.drdisagree.xmorphclock.xposed.clock
 
 import android.graphics.Bitmap
 import android.view.View
+import com.drdisagree.xmorphclock.engine.ClockFaceView
 import com.drdisagree.xmorphclock.xposed.signal.ClockSignals
 import java.util.Collections
 import java.util.WeakHashMap
@@ -34,6 +35,8 @@ internal object DepthOverlay {
         WallpaperCapture.addScaleListener(::invalidate)
         ScrimTracker.addListener(::invalidate)
     }
+
+    fun drawsInClock(): Boolean = inClock || views.any { (it as? ClockFaceView)?.face?.depthBehind != null }
 
     fun describe(): String {
         val bitmap = subject ?: return "none"

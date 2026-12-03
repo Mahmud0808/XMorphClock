@@ -40,6 +40,7 @@ import androidx.core.graphics.withRotation
 import androidx.core.graphics.withScale
 import androidx.core.graphics.withTranslation
 import com.drdisagree.xmorphclock.domain.editor.FaceComposer
+import com.drdisagree.xmorphclock.domain.editor.ItemGroups
 import com.drdisagree.xmorphclock.domain.model.ClockFace
 import com.drdisagree.xmorphclock.domain.model.ColumnNode
 import com.drdisagree.xmorphclock.domain.model.FaceAlign
@@ -873,12 +874,14 @@ class ClockFaceView(
             canvas.restore()
         }
 
-        if (widgetsAboveDepth) {
-            face.layers.forEachIndexed { index, layer -> if (FaceComposer.isClockLayer(layer.id)) drawLayer(index, layer) }
+        val ordered = face.depthBehind != null
+        if (ordered || widgetsAboveDepth) {
+            val back = depthBackLayers()
+            face.layers.forEachIndexed { index, layer -> if (back[index]) drawLayer(index, layer) }
             drawingInk = null
             drawingBorderInk = null
             depthDrawer?.invoke(canvas) ?: drawDepth(canvas)
-            face.layers.forEachIndexed { index, layer -> if (!FaceComposer.isClockLayer(layer.id)) drawLayer(index, layer) }
+            face.layers.forEachIndexed { index, layer -> if (!back[index]) drawLayer(index, layer) }
         } else {
             face.layers.forEachIndexed { index, layer -> drawLayer(index, layer) }
         }
@@ -892,7 +895,7 @@ class ClockFaceView(
         }
         drawingInk = null
         drawingBorderInk = null
-        if (!widgetsAboveDepth) drawDepth(canvas)
+        if (!ordered && !widgetsAboveDepth) drawDepth(canvas)
         if (idleMoving) postOnAnimation { requestLayout() }
         if (animating || idleMoving) postInvalidateOnAnimation()
     }
@@ -1639,12 +1642,27 @@ class ClockFaceView(
 
     var depthDrawer: ((Canvas) -> Unit)? = null
 
+    private var depthBackFace: ClockFace? = null
+    private var depthBack = BooleanArray(0)
+
     fun setDepth(bitmap: Bitmap?, opacity: Float, widgetsFront: Boolean = false) {
         widgetsAboveDepth = widgetsFront
         if (depthBitmap === bitmap && depthOpacity == opacity) return
         depthBitmap = bitmap
         depthOpacity = opacity.coerceIn(0f, 1f)
         invalidate()
+    }
+
+    private fun depthBackLayers(): BooleanArray {
+        val current = face
+        if (depthBackFace === current) return depthBack
+        val behind = current.depthBehind
+        depthBack = BooleanArray(current.layers.size) { index ->
+            val id = current.layers[index].id
+            if (behind != null) ItemGroups.keyOf(id) in behind else FaceComposer.isClockLayer(id)
+        }
+        depthBackFace = current
+        return depthBack
     }
 
     private fun drawDepth(canvas: Canvas) {

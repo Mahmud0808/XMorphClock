@@ -35,7 +35,8 @@ object ClockFaceJsonMapper {
             span = root.optInt("span", 1),
             id = root.optInt("id", -1),
             aodLarge = root.optJSONObject("aodLarge")?.let { nodeOf(it) },
-            aodSmall = root.optJSONObject("aodSmall")?.let { nodeOf(it) }
+            aodSmall = root.optJSONObject("aodSmall")?.let { nodeOf(it) },
+            depthBehind = root.optJSONArray("depthBehind")?.let { keys -> List(keys.length()) { keys.optString(it) }.toCollection(LinkedHashSet()) }
         )
     } catch (_: Exception) {
         null
@@ -49,6 +50,7 @@ object ClockFaceJsonMapper {
         .apply {
             face.aodLarge?.let { put("aodLarge", it.toJson()) }
             face.aodSmall?.let { put("aodSmall", it.toJson()) }
+            face.depthBehind?.let { keys -> put("depthBehind", JSONArray().apply { keys.forEach { put(it) } }) }
         }
         .put("layers", JSONArray().apply { face.layers.forEach { put(it.toJson()) } })
         .put("large", face.large.toJson())

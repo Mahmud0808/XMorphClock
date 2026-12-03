@@ -85,6 +85,7 @@ import com.drdisagree.xmorphclock.engine.FaceImages
 import com.drdisagree.xmorphclock.ui.components.AppIcon
 import com.drdisagree.xmorphclock.ui.components.GlassSupport
 import com.drdisagree.xmorphclock.ui.components.InputField
+import com.drdisagree.xmorphclock.ui.components.LocalDepth
 import com.drdisagree.xmorphclock.ui.components.fadingEdges
 import com.drdisagree.xmorphclock.ui.theme.Accent
 import com.drdisagree.xmorphclock.ui.theme.Negative
@@ -263,16 +264,17 @@ private fun ElementSettings(
             LayoutSection(state, layer, viewModel)
         }
         if (state.scope != EditScope.AOD) {
-            val position = if (itemKey != null) viewModel.groupPosition(itemKey) else viewModel.elementPosition(layer.id)
-            ElementActions(layer, itemKey, position, viewModel)
+            val depthFront = LocalDepth.current?.widgetsFront
+            val position = if (itemKey != null) viewModel.groupPosition(itemKey, depthFront) else viewModel.elementPosition(layer.id)
+            ElementActions(layer, itemKey, position, depthFront, viewModel)
         }
     }
 }
 
 @Composable
-private fun ElementActions(layer: FaceLayer, itemKey: String?, position: OrderPosition?, viewModel: EditorViewModel) {
+private fun ElementActions(layer: FaceLayer, itemKey: String?, position: OrderPosition?, depthFront: Boolean?, viewModel: EditorViewModel) {
     if (position != null) {
-        OrderBlock(position) { steps -> if (itemKey != null) viewModel.moveGroup(itemKey, steps) else viewModel.moveElement(layer.id, steps) }
+        OrderBlock(position) { steps -> if (itemKey != null) viewModel.moveGroup(itemKey, steps, depthFront) else viewModel.moveElement(layer.id, steps) }
     }
     val grouped = viewModel.groupedMember(layer.id)
     if (itemKey != null || grouped) {
@@ -450,7 +452,10 @@ private fun GroupSettings(state: EditorUiState, key: String, viewModel: EditorVi
             }
         }
         if (state.scope != EditScope.AOD) IdleSection(layers, viewModel)
-        if (state.scope != EditScope.AOD) viewModel.groupPosition(key)?.let { position -> OrderBlock(position) { viewModel.moveGroup(key, it) } }
+        if (state.scope != EditScope.AOD) {
+            val depthFront = LocalDepth.current?.widgetsFront
+            viewModel.groupPosition(key, depthFront)?.let { position -> OrderBlock(position) { viewModel.moveGroup(key, it, depthFront) } }
+        }
         if (state.scope != EditScope.AOD && ItemGroups.itemId(key) != null) {
             val group = viewModel.isGroupItem(key)
             EditorBlock(stringResource(R.string.label_group)) {

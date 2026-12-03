@@ -12,6 +12,7 @@ object CompositionJsonMapper {
 
     fun toJson(composition: Composition): String = JSONObject()
         .put("nextId", composition.nextId)
+        .apply { composition.behindDepth?.let { ids -> put("behindDepth", JSONArray().apply { ids.forEach { put(it) } }) } }
         .put("items", JSONArray().apply {
             composition.items.forEach { item ->
                 put(
@@ -57,7 +58,9 @@ object CompositionJsonMapper {
                     }.orEmpty()
                 )
             }
-            Composition(items, root.optInt("nextId", (items.maxOfOrNull { it.id } ?: 0) + 1))
+            val known = items.mapTo(HashSet()) { it.id }
+            val behind = root.optJSONArray("behindDepth")?.let { ids -> List(ids.length()) { ids.optInt(it, -1) }.filterTo(LinkedHashSet()) { it in known } }
+            Composition(items, root.optInt("nextId", (items.maxOfOrNull { it.id } ?: 0) + 1), behind)
         } catch (_: Exception) {
             Composition()
         }

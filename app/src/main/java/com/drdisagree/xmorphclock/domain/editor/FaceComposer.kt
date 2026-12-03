@@ -25,7 +25,8 @@ object FaceComposer {
     fun compose(parts: ComposedFaces): ClockFace {
         val clock = parts.clock
         val items = parts.composition.items
-        if (items.size == 1 && items[0].clock && items[0].isDefault) return clock
+        val behind = parts.composition.behindDepth?.let { ids -> items.filter { it.id in ids }.mapTo(LinkedHashSet()) { ItemGroups.keyOfItem(it.id, it.clock) } }
+        if (items.size == 1 && items[0].clock && items[0].isDefault) return if (clock.depthBehind == behind) clock else clock.copy(depthBehind = behind)
         val entries = items.mapNotNull { item ->
             val face = if (item.clock) clock else parts.widgets[item.style] ?: return@mapNotNull null
             item to face
@@ -44,13 +45,14 @@ object FaceComposer {
             large = tree(ItemState.LARGE, { _, face -> face.large }) { item, node -> item.large ?: node.placement },
             small = tree(ItemState.SMALL, { item, face -> if (item.followsLarge) face.large else face.small }) { item, node -> item.placement(ItemState.SMALL) ?: node.placement },
             aodLarge = if (aod) tree(ItemState.AOD_LARGE, { _, face -> face.aodLarge ?: face.large }) { item, node -> item.large ?: node.placement } else null,
-            aodSmall = if (aod) tree(ItemState.AOD_SMALL, { item, face -> if (item.followsLarge) face.aodLarge ?: face.large else face.aodSmall ?: face.small }) { item, node -> item.placement(ItemState.SMALL) ?: node.placement } else null
+            aodSmall = if (aod) tree(ItemState.AOD_SMALL, { item, face -> if (item.followsLarge) face.aodLarge ?: face.large else face.aodSmall ?: face.small }) { item, node -> item.placement(ItemState.SMALL) ?: node.placement } else null,
+            depthBehind = behind
         )
     }
 
     fun decompose(face: ClockFace, parts: ComposedFaces): ComposedFaces {
         val items = parts.composition.items
-        if (items.size == 1 && items[0].clock && items[0].isDefault) return parts.copy(clock = face)
+        if (items.size == 1 && items[0].clock && items[0].isDefault) return parts.copy(clock = face.copy(depthBehind = null))
         val large = face.large as? StackNode ?: return parts
         val small = face.small as? StackNode ?: return parts
         fun child(root: FaceNode?, item: CompositionItem): FaceNode? = (root as? StackNode)?.children?.firstOrNull { node ->
@@ -65,6 +67,7 @@ object FaceComposer {
             val smallChild = unscaled(child(small, item), item, ItemState.SMALL)
             if (largeChild == null && smallChild == null) return@let null
             face.copy(
+                depthBehind = null,
                 layers = face.layers.filter { isClockLayer(it.id) },
                 large = largeChild?.let { placed(it, parts.clock.large.placement) } ?: parts.clock.large,
                 small = smallChild?.let { placed(it, parts.clock.small.placement) } ?: parts.clock.small,

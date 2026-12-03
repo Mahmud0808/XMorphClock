@@ -253,10 +253,12 @@ class EditorViewModel(
         commitComposition(face, draft, split.copy(composition = split.composition.copy(items = items)))
     }
 
-    fun groupPosition(key: String): OrderPosition? {
-        val items = state.value.draft?.parts?.composition?.items ?: return null
-        if (items.size < 2) return null
-        return OrderPosition(items.indexOfFirst { matchesGroup(it, key) }, items.size)
+    fun groupPosition(key: String, depthFront: Boolean?): OrderPosition? {
+        val composition = state.value.draft?.parts?.composition ?: return null
+        val target = composition.items.firstOrNull { matchesGroup(it, key) } ?: return null
+        if (depthFront != null) return composition.depthOrdered(depthFront).depthPosition(target.id)
+        if (composition.items.size < 2) return null
+        return OrderPosition(composition.items.indexOf(target), composition.items.size)
     }
 
     fun removeGroup(key: String) {
@@ -355,13 +357,14 @@ class EditorViewModel(
         }
     }
 
-    fun moveGroup(key: String, steps: Int) {
+    fun moveGroup(key: String, steps: Int, depthFront: Boolean?) {
         val current = state.value
         val face = current.face ?: return
         val draft = current.draft ?: return
         val split = FaceComposer.decompose(face, draft.parts)
         val target = split.composition.items.firstOrNull { matchesGroup(it, key) } ?: return
-        commitComposition(face, draft, split.copy(composition = split.composition.move(target.id, steps)))
+        val moved = if (depthFront != null) split.composition.depthOrdered(depthFront).moveAroundDepth(target.id, steps) else split.composition.move(target.id, steps)
+        commitComposition(face, draft, split.copy(composition = moved))
     }
 
     fun groupLayers(key: String): List<FaceLayer> = state.value.face?.let { FaceBuilder.groupLayers(it, key) }.orEmpty()
