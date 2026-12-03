@@ -26,6 +26,9 @@ object ClockController {
     private val content = RectF()
     private val location = IntArray(2)
     private var largeProgress = 1f
+
+    val largeAmount: Float
+        get() = largeProgress
     private var largeTarget = 1f
     private var largeAnimator: ValueAnimator? = null
     private var initialized = false

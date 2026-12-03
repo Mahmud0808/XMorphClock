@@ -18,7 +18,8 @@ data class HookReport(
     val probes: List<String> = emptyList(),
     val counters: Map<String, Int> = emptyMap(),
     val state: Map<String, String> = emptyMap(),
-    val logs: List<String> = emptyList()
+    val logs: List<String> = emptyList(),
+    val launchers: List<LauncherReport> = emptyList()
 ) {
     val isHealthy: Boolean
         get() = adapter != null && signals.all { it.source != null } && errors.isEmpty()

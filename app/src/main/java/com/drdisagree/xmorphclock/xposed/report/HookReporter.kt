@@ -14,10 +14,13 @@ import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import com.drdisagree.xmorphclock.BuildConfig
 import com.drdisagree.xmorphclock.data.mapper.HookReportJsonMapper
+import com.drdisagree.xmorphclock.data.mapper.LauncherReportJsonMapper
 import com.drdisagree.xmorphclock.data.source.ReportContract
 import com.drdisagree.xmorphclock.domain.model.ClockFrame
 import com.drdisagree.xmorphclock.domain.model.HookReport
 import com.drdisagree.xmorphclock.domain.model.HookSignal
+import com.drdisagree.xmorphclock.domain.model.LauncherReport
+import com.drdisagree.xmorphclock.xposed.home.HomeClockContract
 import com.drdisagree.xmorphclock.xposed.hook.HostApplication
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -41,6 +44,7 @@ object HookReporter {
     private val errors = CopyOnWriteArrayList<String>()
     private val probes = CopyOnWriteArrayList<String>()
     private val counters = ConcurrentHashMap<String, AtomicInteger>()
+    private val launchers = ConcurrentHashMap<String, LauncherReport>()
     private val logs = ConcurrentLinkedDeque<String>()
     private val timeFormat = SimpleDateFormat(TIME_PATTERN, Locale.US)
     private val loadedAt = System.currentTimeMillis()
@@ -73,6 +77,19 @@ object HookReporter {
     private val requestReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             send()
+            HomeClockContract.LAUNCHERS.forEach { launcher ->
+                runCatching { context.sendBroadcast(Intent(HomeClockContract.ACTION_REQUEST_LAUNCHER_REPORT).setPackage(launcher)) }
+            }
+        }
+    }
+
+    private val launcherReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val report = intent.getStringExtra(HomeClockContract.EXTRA_REPORT)?.let(LauncherReportJsonMapper::fromString) ?: return
+            if (report.packageName !in HomeClockContract.LAUNCHERS) return
+            launchers[report.packageName] = report
+            mainHandler.removeCallbacks(sendRunnable)
+            mainHandler.postDelayed(sendRunnable, FRAME_DEBOUNCE)
         }
     }
 
@@ -151,6 +168,7 @@ object HookReporter {
         val context = application() ?: return
         loadedUpdateTime = moduleUpdatedAt(context)
         ContextCompat.registerReceiver(context, requestReceiver, IntentFilter(ReportContract.ACTION_REQUEST), ContextCompat.RECEIVER_EXPORTED)
+        ContextCompat.registerReceiver(context, launcherReceiver, IntentFilter(HomeClockContract.ACTION_LAUNCHER_REPORT), ContextCompat.RECEIVER_EXPORTED)
         registered = true
     }
 
@@ -179,7 +197,8 @@ object HookReporter {
             probes = probes.toList(),
             counters = counters.mapValues { it.value.get() },
             state = state,
-            logs = logs.toList()
+            logs = logs.toList(),
+            launchers = launchers.values.sortedBy { it.packageName }
         )
         val intent = Intent(ReportContract.ACTION_REPORT)
             .setPackage(BuildConfig.APPLICATION_ID)

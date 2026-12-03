@@ -27,6 +27,10 @@ object ClockSignals {
     var isAmbient = false
         private set
 
+    @Volatile
+    var unlockProgress = 1f
+        private set
+
     fun addLargeClockProvider(provider: () -> Boolean?) {
         largeClockProviders += provider
     }
@@ -40,6 +44,12 @@ object ClockSignals {
         if (aodProgress == aod && sleepProgress == sleep && !ambientChanged) return
         aodProgress = aod
         sleepProgress = sleep
+        if (Looper.myLooper() == Looper.getMainLooper()) dispatch() else mainHandler.post { dispatch() }
+    }
+
+    fun updateUnlock(progress: Float) {
+        if (unlockProgress == progress) return
+        unlockProgress = progress
         if (Looper.myLooper() == Looper.getMainLooper()) dispatch() else mainHandler.post { dispatch() }
     }
 

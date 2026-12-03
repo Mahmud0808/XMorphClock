@@ -25,13 +25,6 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.core.graphics.scale
 import com.drdisagree.xmorphclock.BuildConfig
 import com.drdisagree.xmorphclock.data.source.WallpaperContract
-import com.drdisagree.xmorphclock.domain.model.ClockFace
-import com.drdisagree.xmorphclock.domain.model.ColumnNode
-import com.drdisagree.xmorphclock.domain.model.FaceNode
-import com.drdisagree.xmorphclock.domain.model.FaceTextEffect
-import com.drdisagree.xmorphclock.domain.model.LayerNode
-import com.drdisagree.xmorphclock.domain.model.RowNode
-import com.drdisagree.xmorphclock.domain.model.StackNode
 import com.drdisagree.xmorphclock.engine.ClockFaceView
 import com.drdisagree.xmorphclock.xposed.hook.HookEnv
 import com.drdisagree.xmorphclock.xposed.hook.isVisibleOnScreen
@@ -147,7 +140,7 @@ internal class WallpaperBackdrop(private val context: Context) {
 
     fun refresh(force: Boolean = false) {
         val target = view?.get() ?: return
-        if (!needsBackdrop(target.face) && depthKey() == 0L && WallpaperCapture.frame == null) {
+        if (!BackdropNeeds.of(target.face) && depthKey() == 0L && WallpaperCapture.frame == null) {
             if (loaded) {
                 target.setBackdrop(null)
                 loaded = false
@@ -341,19 +334,6 @@ internal class WallpaperBackdrop(private val context: Context) {
             1f
         }
     }
-
-    private fun needsBackdrop(face: ClockFace): Boolean =
-        (face.layers.map { it.effect } + effectsOf(face.large) + effectsOf(face.small)).any { it.usesBackdrop() }
-
-    private fun effectsOf(node: FaceNode): List<FaceTextEffect> = when (node) {
-        is LayerNode -> listOfNotNull(node.effect)
-        is RowNode -> node.children.flatMap(::effectsOf)
-        is ColumnNode -> node.children.flatMap(::effectsOf)
-        is StackNode -> node.children.flatMap(::effectsOf)
-        else -> emptyList()
-    }
-
-    private fun FaceTextEffect.usesBackdrop(): Boolean = this == FaceTextEffect.BLEND || this == FaceTextEffect.GLASS
 
     private companion object {
         const val MAX_SCALE = "config_wallpaperMaxScale"

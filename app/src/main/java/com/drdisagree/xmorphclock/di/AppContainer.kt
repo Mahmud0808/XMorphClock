@@ -26,6 +26,7 @@ import com.drdisagree.xmorphclock.data.repository.WallpaperRepositoryImpl
 import com.drdisagree.xmorphclock.data.source.BatterySource
 import com.drdisagree.xmorphclock.data.source.FaceOverrideSource
 import com.drdisagree.xmorphclock.data.source.FontStore
+import com.drdisagree.xmorphclock.data.source.HomeLauncherSource
 import com.drdisagree.xmorphclock.data.source.HookReportSource
 import com.drdisagree.xmorphclock.data.source.ImageStore
 import com.drdisagree.xmorphclock.data.source.LocalPrefsSource
@@ -65,6 +66,7 @@ import com.drdisagree.xmorphclock.domain.usecase.ExportPresetsUseCase
 import com.drdisagree.xmorphclock.domain.usecase.GetCompositionDraftUseCase
 import com.drdisagree.xmorphclock.domain.usecase.GetDefaultFaceUseCase
 import com.drdisagree.xmorphclock.domain.usecase.GetFaceUseCase
+import com.drdisagree.xmorphclock.domain.usecase.GetHomeLauncherUseCase
 import com.drdisagree.xmorphclock.domain.usecase.GetInstallTimeUseCase
 import com.drdisagree.xmorphclock.domain.usecase.GetLicensesUseCase
 import com.drdisagree.xmorphclock.domain.usecase.GroupItemsUseCase
@@ -95,6 +97,7 @@ import com.drdisagree.xmorphclock.domain.usecase.ReadPresetFileUseCase
 import com.drdisagree.xmorphclock.domain.usecase.RefreshWeatherUseCase
 import com.drdisagree.xmorphclock.domain.usecase.RemoveFromGroupUseCase
 import com.drdisagree.xmorphclock.domain.usecase.RequestHookReportUseCase
+import com.drdisagree.xmorphclock.domain.usecase.RestartLauncherUseCase
 import com.drdisagree.xmorphclock.domain.usecase.RestartSystemUiUseCase
 import com.drdisagree.xmorphclock.domain.usecase.RetryDepthUseCase
 import com.drdisagree.xmorphclock.domain.usecase.SaveCompositionUseCase
@@ -134,7 +137,7 @@ class AppContainer(context: Context) {
     private val lyricsRepository: LyricsRepository =
         LyricsRepositoryImpl(LyricsStateSource(context), LyricsTuningStore(context), LyricsNetworkStore(context), XposedServiceSource)
     private val statusRepository: StatusRepository =
-        StatusRepositoryImpl(XposedServiceSource, HookReportSource(context), ReportFileSource(context))
+        StatusRepositoryImpl(XposedServiceSource, HookReportSource(context), ReportFileSource(context), HomeLauncherSource(context))
     private val wallpaperSource = WallpaperSource(context)
     private val depthStore = DepthStore(context)
     private val imageStore = ImageStore(context)
@@ -165,10 +168,12 @@ class AppContainer(context: Context) {
     val observeFramework = ObserveFrameworkUseCase(statusRepository)
     val observeHookReport = ObserveHookReportUseCase(statusRepository)
     val getInstallTime = GetInstallTimeUseCase(statusRepository)
+    val getHomeLauncher = GetHomeLauncherUseCase(statusRepository)
     val observeWallpaper = ObserveWallpaperUseCase(wallpaperRepository)
     val observeLiveWallpaper = ObserveLiveWallpaperUseCase(wallpaperRepository)
     val requestHookReport = RequestHookReportUseCase(statusRepository)
     val restartSystemUi = RestartSystemUiUseCase(statusRepository)
+    val restartLauncher = RestartLauncherUseCase(statusRepository)
     val saveReport = SaveReportUseCase(statusRepository, depthRepository)
     private val applyComposition = ApplyCompositionUseCase(settingsRepository, faceRepository, faceDataRepository)
     val updateComposition = UpdateCompositionUseCase(settingsRepository, applyComposition)

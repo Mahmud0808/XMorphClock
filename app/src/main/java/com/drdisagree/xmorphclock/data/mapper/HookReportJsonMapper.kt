@@ -28,6 +28,7 @@ object HookReportJsonMapper {
         .put("counters", JSONObject().apply { report.counters.forEach { (key, value) -> put(key, value) } })
         .put("state", JSONObject().apply { report.state.forEach { (key, value) -> put(key, value) } })
         .put("logs", JSONArray(report.logs))
+        .put("launchers", JSONArray().apply { report.launchers.forEach { put(LauncherReportJsonMapper.toJson(it)) } })
         .apply {
             report.largeFrame?.let { put("largeFrame", it.toJson()) }
             report.smallFrame?.let { put("smallFrame", it.toJson()) }
@@ -63,7 +64,10 @@ object HookReportJsonMapper {
             state = root.optJSONObject("state")?.let { state ->
                 state.keys().asSequence().associateWith { state.optString(it) }
             }.orEmpty(),
-            logs = root.optStrings("logs")
+            logs = root.optStrings("logs"),
+            launchers = root.optJSONArray("launchers")?.let { array ->
+                List(array.length()) { array.optJSONObject(it)?.let(LauncherReportJsonMapper::fromJson) }.filterNotNull()
+            }.orEmpty()
         )
     } catch (_: Exception) {
         null

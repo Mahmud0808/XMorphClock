@@ -2,11 +2,13 @@ package com.drdisagree.xmorphclock.ui.status
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.drdisagree.xmorphclock.domain.usecase.GetHomeLauncherUseCase
 import com.drdisagree.xmorphclock.domain.usecase.GetInstallTimeUseCase
 import com.drdisagree.xmorphclock.domain.usecase.ObserveDepthModelUseCase
 import com.drdisagree.xmorphclock.domain.usecase.ObserveFrameworkUseCase
 import com.drdisagree.xmorphclock.domain.usecase.ObserveHookReportUseCase
 import com.drdisagree.xmorphclock.domain.usecase.RequestHookReportUseCase
+import com.drdisagree.xmorphclock.domain.usecase.RestartLauncherUseCase
 import com.drdisagree.xmorphclock.domain.usecase.RestartSystemUiUseCase
 import com.drdisagree.xmorphclock.domain.usecase.SaveReportUseCase
 import kotlinx.coroutines.Job
@@ -25,13 +27,16 @@ class StatusViewModel(
     observeFramework: ObserveFrameworkUseCase,
     private val observeHookReport: ObserveHookReportUseCase,
     private val getInstallTime: GetInstallTimeUseCase,
+    private val getHomeLauncher: GetHomeLauncherUseCase,
     private val requestHookReport: RequestHookReportUseCase,
     private val restartSystemUi: RestartSystemUiUseCase,
+    private val restartLauncher: RestartLauncherUseCase,
     private val saveReport: SaveReportUseCase,
     observeDepthModel: ObserveDepthModelUseCase
 ) : ViewModel() {
 
     private val restarting = MutableStateFlow(false)
+    private val restartingLauncher = MutableStateFlow(false)
     private val refreshState = MutableStateFlow(RefreshState.IDLE)
     private val saveState = MutableStateFlow(SaveState.IDLE)
     private var refreshJob: Job? = null
@@ -43,9 +48,11 @@ class StatusViewModel(
         refreshState,
         saveState
     ) { framework, report, isRestarting, refresh, save ->
-        StatusUiState(framework, report, isRestarting, refresh, save, installedAt = getInstallTime())
+        StatusUiState(framework, report, restarting = isRestarting, refresh = refresh, save = save, installedAt = getInstallTime(), homeLauncher = getHomeLauncher())
     }.combine(observeDepthModel()) { state, model ->
         state.copy(depthModel = model)
+    }.combine(restartingLauncher) { state, launcher ->
+        state.copy(restartingLauncher = launcher)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), StatusUiState())
 
     init {
@@ -80,6 +87,19 @@ class StatusViewModel(
         }
     }
 
+    fun onRestartLauncher() {
+        if (restartingLauncher.value) return
+        val launcher = uiState.value.homeLauncher ?: return
+        restartingLauncher.value = true
+        viewModelScope.launch {
+            if (restartLauncher(launcher.packageName)) {
+                delay(LAUNCHER_SETTLE)
+                requestHookReport()
+            }
+            restartingLauncher.value = false
+        }
+    }
+
     fun onRestartSystemUi() {
         if (restarting.value) return
         restarting.value = true
@@ -95,6 +115,7 @@ class StatusViewModel(
 
 private const val STOP_TIMEOUT = 5_000L
 private const val RESTART_SETTLE = 6_000L
+private const val LAUNCHER_SETTLE = 2_500L
 private const val RESPONSE_TIMEOUT = 4_000L
 private const val CLOCK_SLACK = 1_000L
 private const val MIN_CHECKING = 450L

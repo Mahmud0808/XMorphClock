@@ -115,6 +115,16 @@ fun StatusScreen(viewModel: StatusViewModel, onBack: () -> Unit) {
     ) {
         item(key = "hero") { Hero(steps, overall) }
         item(key = "chain") { Chain(steps, state.restarting, viewModel::onRestartSystemUi) }
+        item(key = "home") {
+            val home = homeSteps(state)
+            AnimatedVisibility(
+                visible = home.isNotEmpty(),
+                enter = fadeIn(tween(260)) + expandVertically(tween(360, easing = Emphasized)),
+                exit = fadeOut(tween(180)) + shrinkVertically(tween(300, easing = Emphasized))
+            ) {
+                Chain(home, state.restartingLauncher, viewModel::onRestartLauncher, stringResource(R.string.status_section_home))
+            }
+        }
         item(key = "errors") {
             val errors = state.report?.errors.orEmpty()
             AnimatedVisibility(
@@ -258,6 +268,50 @@ private fun statusSteps(state: StatusUiState): List<StatusStep> {
 }
 
 @Composable
+private fun homeSteps(state: StatusUiState): List<StatusStep> {
+    val launcher = state.homeLauncher ?: return emptyList()
+    if (state.framework == null || !state.isScoped) return emptyList()
+    val report = state.launcherReport.takeIf { state.report != null }
+    val steps = mutableListOf<StatusStep>()
+    var blocked = false
+    fun add(title: String, value: String, ok: Boolean, soft: Boolean = false, action: StepAction? = null, optional: Boolean = false) {
+        val stepState = when {
+            blocked -> StepState.PENDING
+            ok -> StepState.OK
+            optional -> StepState.PENDING
+            soft -> StepState.WAITING
+            else -> StepState.FAILED
+        }
+        steps += StatusStep(title, value, stepState, action.takeIf { stepState != StepState.OK && stepState != StepState.PENDING })
+        if (!ok) blocked = true
+    }
+    add(
+        stringResource(R.string.status_launcher),
+        when {
+            !state.isLauncherScoped -> stringResource(R.string.status_launcher_unsupported, launcher.label)
+            report == null -> stringResource(R.string.status_launcher_restart)
+            !report.hooked -> stringResource(R.string.status_launcher_failed, launcher.label)
+            else -> launcher.label
+        },
+        state.isLauncherScoped && report?.hooked == true,
+        action = StepAction.RESTART_LAUNCHER.takeIf { state.isLauncherScoped && report == null }
+    )
+    add(
+        stringResource(R.string.status_home_widget),
+        stringResource(if (launcher.widgetPlaced) R.string.status_home_widget_placed else R.string.status_home_widget_missing),
+        launcher.widgetPlaced,
+        optional = true
+    )
+    add(
+        stringResource(R.string.status_home_clock),
+        stringResource(if ((report?.showing ?: 0) > 0) R.string.status_home_clock_showing else R.string.status_home_clock_waiting),
+        (report?.showing ?: 0) > 0,
+        soft = true
+    )
+    return steps
+}
+
+@Composable
 private fun Hero(steps: List<StatusStep>, overall: StepState) {
     val passed = steps.count { it.state == StepState.OK }
     val sweep = remember { Animatable(0f) }
@@ -334,13 +388,16 @@ private fun Hero(steps: List<StatusStep>, overall: StepState) {
 }
 
 @Composable
-private fun Chain(steps: List<StatusStep>, restarting: Boolean, onRestart: () -> Unit) {
+private fun Chain(steps: List<StatusStep>, restarting: Boolean, onRestart: () -> Unit, title: String? = null) {
     Column(
         Modifier
             .fillMaxWidth()
             .glass(LocalBackdrop.current, CardShape)
             .padding(horizontal = 20.dp, vertical = 12.dp)
     ) {
+        if (title != null) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = OnInkMuted, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+        }
         steps.forEachIndexed { index, step ->
             val previous = steps.getOrNull(index - 1)
             val next = steps.getOrNull(index + 1)
@@ -422,13 +479,19 @@ private fun ChainRow(
                 )
             }
             AnimatedVisibility(
-                visible = step.action == StepAction.RESTART,
+                visible = step.action != null,
                 enter = fadeIn(tween(240)) + expandVertically(tween(320, easing = Emphasized)),
                 exit = fadeOut(tween(160)) + shrinkVertically(tween(260, easing = Emphasized))
             ) {
                 Box(Modifier.padding(top = 10.dp)) {
                     PillButton(
-                        stringResource(if (restarting) R.string.restarting else R.string.action_restart_systemui),
+                        stringResource(
+                            when {
+                                restarting -> R.string.restarting
+                                step.action == StepAction.RESTART_LAUNCHER -> R.string.action_restart_launcher
+                                else -> R.string.action_restart_systemui
+                            }
+                        ),
                         Negative,
                         onRestart
                     )

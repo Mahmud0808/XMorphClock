@@ -128,6 +128,10 @@ object LiveFaceData {
         listener(current)
     }
 
+    fun removeListener(listener: (FaceData) -> Unit) {
+        listeners -= listener
+    }
+
     private fun battery(intent: Intent) {
         val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
         val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)

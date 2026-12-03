@@ -41,6 +41,11 @@ object StatusReportFormatter {
         appendLine(context.getString(R.string.report_face, report.clockFace ?: context.getString(R.string.report_not_attached)))
         report.largeFrame?.let { appendLine(context.getString(R.string.report_frame_large, it.left, it.top, it.width)) }
         report.smallFrame?.let { appendLine(context.getString(R.string.report_frame_small, it.left, it.top, it.width)) }
+        appendLine(context.getString(R.string.report_home_launcher, state.homeLauncher?.packageName ?: context.getString(R.string.report_none)))
+        report.launchers.forEach { launcher ->
+            appendLine(context.getString(R.string.report_launcher, launcher.packageName, launcher.version, launcher.hooked.toString(), launcher.mode, launcher.widgets, launcher.showing))
+            launcher.error?.let { appendLine(context.getString(R.string.report_launcher_error, launcher.packageName, it)) }
+        }
 
         lines(context, R.string.report_section_probes, report.probes)
         lines(context, R.string.report_section_signals, report.signals.map {

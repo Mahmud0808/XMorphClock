@@ -16,6 +16,10 @@
         <intent>
             <action android:name="android.service.wallpaper.WallpaperService" />
         </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
     </queries>
 
     <application
@@ -54,6 +58,17 @@
             </intent-filter>
         </activity-alias>
 
+        <receiver
+            android:name=".data.source.HomeClockWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_home_clock">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/home_clock_widget_info" />
+        </receiver>
         <receiver
             android:name=".data.source.HookReportReceiver"
             android:exported="true"

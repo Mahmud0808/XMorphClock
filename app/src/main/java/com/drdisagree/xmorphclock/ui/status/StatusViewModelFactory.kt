@@ -11,8 +11,10 @@ fun statusViewModelFactory(container: AppContainer): ViewModelProvider.Factory =
             observeFramework = container.observeFramework,
             observeHookReport = container.observeHookReport,
             getInstallTime = container.getInstallTime,
+            getHomeLauncher = container.getHomeLauncher,
             requestHookReport = container.requestHookReport,
             restartSystemUi = container.restartSystemUi,
+            restartLauncher = container.restartLauncher,
             saveReport = container.saveReport,
             observeDepthModel = container.observeDepthModel
         )

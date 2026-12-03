@@ -13,6 +13,7 @@ import com.drdisagree.xmorphclock.domain.model.ClockFace
 import com.drdisagree.xmorphclock.domain.model.FaceLayerType
 import com.drdisagree.xmorphclock.engine.ClockFaceView
 import com.drdisagree.xmorphclock.xposed.data.LiveFaceData
+import com.drdisagree.xmorphclock.xposed.home.HomeClockRenderer
 import com.drdisagree.xmorphclock.xposed.hook.HookEnv
 import com.drdisagree.xmorphclock.xposed.prefs.ModulePrefs
 import com.drdisagree.xmorphclock.xposed.systemui.RomClockGuard
@@ -33,6 +34,28 @@ class ClockHost {
 
     val isEnabled: Boolean
         get() = ModulePrefs.isClockEnabled
+
+    val face: ClockFace?
+        get() = clockView?.face
+
+    val fontContext: Context?
+        get() = moduleContext
+
+    var clockWidth = 0
+        private set
+
+    fun clockLocation(out: IntArray): Boolean {
+        val view = clockView ?: return false
+        if (!view.isAttachedToWindow || view.width <= 0 || !view.isShown) return false
+        view.getLocationOnScreen(out)
+        return true
+    }
+
+    fun setHandoff(hidden: Boolean) {
+        val view = clockView ?: return
+        val alpha = if (hidden) 0f else 1f
+        if (view.alpha != alpha) view.alpha = alpha
+    }
 
     private val slotAttachListener = object : View.OnAttachStateChangeListener {
         override fun onViewAttachedToWindow(v: View) {
@@ -111,6 +134,7 @@ class ClockHost {
         return ClockFaceView(context, face, fontContext).also { view ->
             HookReporter.count("clockCreated")
             clockView = view
+            view.addOnLayoutChangeListener { changed, _, _, _, _, _, _, _, _ -> if (changed.width > 0) clockWidth = changed.width }
             LiveFaceData.start(context)
             LiveFaceData.configure(face)
             LiveFaceData.addListener { data -> view.data = data }
@@ -118,6 +142,7 @@ class ClockHost {
             ClockController.attach(view)
             backdrop = WallpaperBackdrop(context).also { it.attach(view) }
             HookReporter.clockFace(face.name)
+            HomeClockRenderer.start(context, this)
         }
     }
 

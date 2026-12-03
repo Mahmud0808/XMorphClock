@@ -32,6 +32,14 @@ internal object StaticWallpaperFrames {
     fun decode(context: Context): Bitmap? = load(context)?.bitmap
 
     @SuppressLint("MissingPermission")
+    fun decodeSystem(context: Context): Bitmap? = try {
+        WallpaperManager.getInstance(context).getWallpaperFile(WallpaperManager.FLAG_SYSTEM)?.use { BitmapFactory.decodeFileDescriptor(it.fileDescriptor) }
+    } catch (throwable: Throwable) {
+        HookEnv.log("Home wallpaper unavailable", throwable)
+        null
+    }
+
+    @SuppressLint("MissingPermission")
     private fun load(context: Context): StaticWallpaper? = try {
         val manager = WallpaperManager.getInstance(context)
         val lock = manager.getWallpaperFile(WallpaperManager.FLAG_LOCK)

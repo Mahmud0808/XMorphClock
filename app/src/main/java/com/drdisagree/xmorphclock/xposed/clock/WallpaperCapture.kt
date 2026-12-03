@@ -24,6 +24,7 @@ import androidx.core.graphics.get
 import androidx.core.net.toUri
 import com.drdisagree.xmorphclock.BuildConfig
 import com.drdisagree.xmorphclock.data.source.WallpaperContract
+import com.drdisagree.xmorphclock.xposed.home.HomeBackdrop
 import com.drdisagree.xmorphclock.xposed.hook.HookEnv
 import com.drdisagree.xmorphclock.xposed.hook.callMethod
 import com.drdisagree.xmorphclock.xposed.hook.fieldValue
@@ -187,7 +188,7 @@ internal object WallpaperCapture {
     }
 
     @SuppressLint("MissingPermission")
-    private fun stampOf(engine: Any): String? {
+    fun stampOf(engine: Any): String? {
         val context = engine.callMethod(DISPLAY_CONTEXT) as? Context ?: return null
         val display = context.getSystemService(WindowManager::class.java)?.currentWindowMetrics?.bounds ?: return null
         val manager = WallpaperManager.getInstance(context)
@@ -224,6 +225,12 @@ internal object WallpaperCapture {
             ?: return HookEnv.log("Wallpaper draw not found")
         draw.hookAfter { chain, _ ->
             val engine = chain.thisObject ?: return@hookAfter
+            val flags = engine.callMethod(FLAGS) as? Int
+            val system = flags != null && flags and WallpaperManager.FLAG_SYSTEM != 0
+            if (system) {
+                HomeBackdrop.onRest(restScale(engine))
+                (chain.args.getOrNull(0) as? Bitmap)?.takeUnless { it.isRecycled }?.let { HomeBackdrop.capture(engine, it) }
+            }
             if (!isLock(engine)) return@hookAfter
             engineRef = WeakReference(engine)
             updateScale(engine)
@@ -253,12 +260,16 @@ internal object WallpaperCapture {
     private fun updateScale(engine: Any) {
         if (backdrop) return
         updateDim(engine)
-        val zoom = ((engine.callMethod(GET_ZOOM) as? Float) ?: 0f).coerceIn(0f, 1f)
-        val zoomsOut = (engine.callMethod(ZOOMS_OUT) as? Boolean) ?: true
-        val next = if (zoomsOut) 1f + (maxScale() - 1f) * (1f - zoom) else 1f
+        val next = scaleOf(engine)
         if (next == engineScale) return
         engineScale = next
         mainHandler.post { scaleListeners.forEach { it() } }
+    }
+
+    private fun scaleOf(engine: Any): Float {
+        val zoom = ((engine.callMethod(GET_ZOOM) as? Float) ?: 0f).coerceIn(0f, 1f)
+        val zoomsOut = (engine.callMethod(ZOOMS_OUT) as? Boolean) ?: true
+        return if (zoomsOut) 1f + (maxScale() - 1f) * (1f - zoom) else 1f
     }
 
     private fun restScale(engine: Any): Float =
@@ -366,13 +377,40 @@ internal object WallpaperCapture {
         )
     }
 
+    fun renderFor(engine: Any, bitmap: Bitmap): Bitmap? {
+        val context = engine.callMethod(DISPLAY_CONTEXT) as? Context ?: return null
+        val display = context.getSystemService(WindowManager::class.java)?.currentWindowMetrics?.bounds ?: return null
+        if (display.isEmpty) return null
+        if (compositorPlaced(engine, bitmap, display)) return centerCrop(bitmap, display)
+        val placement = placementOf(engine, display, bitmap.width, bitmap.height, cropOf(context, engine, display))
+        return if (placement != null) render(bitmap, placement, display) else centerCrop(bitmap, display)
+    }
+
+    fun displayOf(engine: Any): Rect? {
+        val context = engine.callMethod(DISPLAY_CONTEXT) as? Context ?: return null
+        return context.getSystemService(WindowManager::class.java)?.currentWindowMetrics?.bounds?.takeUnless { it.isEmpty }
+    }
+
+    fun cropFor(engine: Any, display: Rect): Rect? {
+        val context = engine.callMethod(DISPLAY_CONTEXT) as? Context ?: return null
+        return cropOf(context, engine, display)
+    }
+
+    fun surfaceFor(engine: Any, bitmap: Bitmap, display: Rect): Bitmap? =
+        if (compositorPlaced(engine, bitmap, display)) bitmap else renderFor(engine, bitmap)
+
+    fun renderStatic(context: Context, bitmap: Bitmap): Bitmap? {
+        val display = context.getSystemService(WindowManager::class.java)?.maximumWindowMetrics?.bounds ?: return null
+        return if (display.isEmpty) null else centerCrop(bitmap, display)
+    }
+
     private fun cropOf(context: Context, engine: Any, display: Rect): Rect? {
         val which = if ((engine.callMethod(FLAGS) as? Int ?: 0) and WallpaperManager.FLAG_SYSTEM != 0) WallpaperManager.FLAG_SYSTEM else WallpaperManager.FLAG_LOCK
         val manager = WallpaperManager.getInstance(context)
-        val method = manager.javaClass.findMethod(BITMAP_CROPS) { it.parameterCount == 3 } ?: return null
+        val method = manager.javaClass.findMethod(BITMAP_CROPS) { it.parameterTypes.contentEquals(CROPS_SIGNATURE) } ?: return null
         return runCatching {
             (method.invoke(manager, listOf(Point(display.width(), display.height())), which, false) as? List<*>)?.firstOrNull() as? Rect
-        }.getOrNull()?.takeUnless { it.isEmpty }
+        }.onFailure { android.util.Log.d("XMDBG", "crops failed", it) }.getOrNull()?.takeUnless { it.isEmpty }
     }
 
     private fun updateShift(current: RectF?) {
@@ -477,4 +515,5 @@ internal object WallpaperCapture {
     private const val WRITE_TRUNCATE = "wt"
     private const val SAMPLES = 64
     private const val VIEW_SLACK = 0.01f
+    private val CROPS_SIGNATURE = arrayOf(List::class.java, Int::class.javaPrimitiveType, Boolean::class.javaPrimitiveType)
 }
