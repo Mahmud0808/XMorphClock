@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.drdisagree.xmorphclock.ui.theme.Negative
 import com.drdisagree.xmorphclock.ui.theme.OnInk
 import com.drdisagree.xmorphclock.ui.theme.Surface
 import com.drdisagree.xmorphclock.ui.theme.Warning
@@ -21,7 +22,11 @@ import com.drdisagree.xmorphclock.ui.theme.Warning
 @Composable
 fun StatusPill(text: String, tone: StatusTone, modifier: Modifier = Modifier) {
     val surface = Surface
-    val target = if (tone == StatusTone.WARNING) Warning.copy(alpha = surface.alpha) else surface
+    val target = when (tone) {
+        StatusTone.WARNING -> Warning.copy(alpha = surface.alpha)
+        StatusTone.ERROR -> Negative.copy(alpha = surface.alpha)
+        else -> surface
+    }
     val chip by animateColorAsState(target, tween(COLOR_MS), label = "pillChip")
     Row(
         modifier
