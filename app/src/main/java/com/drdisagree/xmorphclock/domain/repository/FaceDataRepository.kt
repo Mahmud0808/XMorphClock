@@ -1,5 +1,6 @@
 package com.drdisagree.xmorphclock.domain.repository
 
+import com.drdisagree.xmorphclock.domain.model.CityMatch
 import com.drdisagree.xmorphclock.domain.model.ClockFace
 import com.drdisagree.xmorphclock.domain.model.FaceData
 import com.drdisagree.xmorphclock.domain.model.WeatherSettings
@@ -13,5 +14,7 @@ interface FaceDataRepository {
     suspend fun saveWeatherSettings(settings: WeatherSettings)
     suspend fun refreshWeather()
     suspend fun setWeatherLocation(query: String?): Boolean
+    suspend fun searchCities(query: String): List<CityMatch>
+    suspend fun setWeatherCity(city: CityMatch)
     suspend fun prepare(face: ClockFace)
 }

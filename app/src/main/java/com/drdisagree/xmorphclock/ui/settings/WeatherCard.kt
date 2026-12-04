@@ -42,6 +42,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.drdisagree.xmorphclock.R
+import com.drdisagree.xmorphclock.domain.model.CityMatch
 import com.drdisagree.xmorphclock.domain.model.WeatherProvider
 import com.drdisagree.xmorphclock.domain.model.WeatherSettings
 import com.drdisagree.xmorphclock.domain.model.WeatherState
@@ -63,8 +64,11 @@ import java.util.Date
 fun WeatherCard(
     state: WeatherState,
     notFound: Boolean,
+    suggestions: List<CityMatch>,
     onChange: (WeatherSettings) -> Unit,
     onLocation: (String?) -> Unit,
+    onCityQuery: (String) -> Unit,
+    onCityPick: (CityMatch) -> Unit,
     onRefresh: () -> Unit
 ) {
     var custom by remember(state.settings.hasCustomLocation) { mutableStateOf(state.settings.hasCustomLocation) }
@@ -126,23 +130,15 @@ fun WeatherCard(
             enter = fadeIn(tween(240)) + expandVertically(tween(320)),
             exit = fadeOut(tween(160)) + shrinkVertically(tween(280))
         ) {
-            Column {
-                TextInput(
-                    value = settings.locationName,
-                    hint = stringResource(R.string.weather_city),
-                    password = false,
-                    commitOnDone = true,
-                    onCommit = { if (it.isNotBlank()) onLocation(it) }
-                )
-                AnimatedVisibility(visible = notFound) {
-                    Text(
-                        stringResource(R.string.weather_city_not_found),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = OnInkMuted,
-                        modifier = Modifier.padding(start = 28.dp, top = 6.dp)
-                    )
-                }
-            }
+            CityField(
+                value = settings.locationName,
+                region = settings.locationRegion,
+                suggestions = suggestions,
+                notFound = notFound,
+                onQuery = onCityQuery,
+                onCommit = { if (it.isNotBlank()) onLocation(it) },
+                onPick = onCityPick
+            )
         }
         Choice(
             label = stringResource(R.string.weather_units),

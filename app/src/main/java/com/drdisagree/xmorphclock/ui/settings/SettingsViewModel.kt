@@ -2,6 +2,7 @@ package com.drdisagree.xmorphclock.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.drdisagree.xmorphclock.domain.model.CityMatch
 import com.drdisagree.xmorphclock.domain.model.FaceKind
 import com.drdisagree.xmorphclock.domain.model.LyricsTuning
 import com.drdisagree.xmorphclock.domain.model.LyricsVersion
@@ -39,14 +40,20 @@ import com.drdisagree.xmorphclock.domain.usecase.SetDepthOpacityUseCase
 import com.drdisagree.xmorphclock.domain.usecase.SetDepthWidgetsFrontUseCase
 import com.drdisagree.xmorphclock.domain.usecase.SetThemeModeUseCase
 import com.drdisagree.xmorphclock.domain.usecase.SetUiStyleUseCase
+import com.drdisagree.xmorphclock.domain.usecase.SearchCitiesUseCase
+import com.drdisagree.xmorphclock.domain.usecase.SetWeatherCityUseCase
 import com.drdisagree.xmorphclock.domain.usecase.SetWeatherLocationUseCase
 import com.drdisagree.xmorphclock.domain.usecase.StopLyricsNetworkUseCase
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -69,6 +76,8 @@ class SettingsViewModel(
     private val saveWeatherSettings: SaveWeatherSettingsUseCase,
     private val refreshWeather: RefreshWeatherUseCase,
     private val setWeatherLocation: SetWeatherLocationUseCase,
+    private val searchCities: SearchCitiesUseCase,
+    private val setWeatherCity: SetWeatherCityUseCase,
     observeDepthSettings: ObserveDepthSettingsUseCase,
     observeDepthStatus: ObserveDepthStatusUseCase,
     private val retryDepth: RetryDepthUseCase,
@@ -85,6 +94,13 @@ class SettingsViewModel(
 ) : ViewModel() {
 
     private val notFound = MutableStateFlow(false)
+    private val cityQuery = MutableStateFlow("")
+
+    @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
+    val citySuggestions: StateFlow<List<CityMatch>> = cityQuery
+        .debounce(CITY_DEBOUNCE_MS)
+        .mapLatest { query -> if (query.trim().length < CITY_MIN_LENGTH) emptyList() else searchCities(query) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), emptyList())
     private val transfer = MutableStateFlow<PresetTransfer?>(null)
     private val pendingImport = MutableStateFlow<PendingPresetImport?>(null)
     private val versionsState = MutableStateFlow<LyricsVersionsUiState?>(null)
@@ -161,7 +177,19 @@ class SettingsViewModel(
     }
 
     fun onWeatherLocation(query: String?) {
+        cityQuery.value = ""
         viewModelScope.launch { notFound.value = !setWeatherLocation(query) }
+    }
+
+    fun onCityQuery(query: String) {
+        cityQuery.value = query
+        notFound.value = false
+    }
+
+    fun onCityPick(city: CityMatch) {
+        cityQuery.value = ""
+        notFound.value = false
+        viewModelScope.launch { setWeatherCity(city) }
     }
 
     fun onRefreshWeather() {
@@ -267,4 +295,7 @@ class SettingsViewModel(
         PresetFileError.READ_FAILED -> PresetTransferStatus.READ_FAILED
     }
 }
+
+private const val CITY_DEBOUNCE_MS = 350L
+private const val CITY_MIN_LENGTH = 2
 

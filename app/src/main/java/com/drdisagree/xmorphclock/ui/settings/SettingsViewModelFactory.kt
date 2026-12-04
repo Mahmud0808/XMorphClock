@@ -26,6 +26,8 @@ fun settingsViewModelFactory(container: AppContainer): ViewModelProvider.Factory
             saveWeatherSettings = container.saveWeatherSettings,
             refreshWeather = container.refreshWeather,
             setWeatherLocation = container.setWeatherLocation,
+            searchCities = container.searchCities,
+            setWeatherCity = container.setWeatherCity,
             observeDepthSettings = container.observeDepthSettings,
             observeDepthStatus = container.observeDepthStatus,
             retryDepth = container.retryDepth,

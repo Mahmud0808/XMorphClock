@@ -32,6 +32,7 @@ object PrefKeys {
     const val WEATHER_LATITUDE = "weather_latitude"
     const val WEATHER_LONGITUDE = "weather_longitude"
     const val WEATHER_PLACE = "weather_place"
+    const val WEATHER_REGION = "weather_region"
     const val WEATHER_INTERVAL = "weather_interval"
     const val WEATHER_STATUS = "weather_status"
     const val DEFAULT_CLOCK_ENABLED = true

@@ -7,7 +7,8 @@ data class WeatherSettings(
     val latitude: Double? = null,
     val longitude: Double? = null,
     val intervalHours: Int = 1,
-    val locationName: String = ""
+    val locationName: String = "",
+    val locationRegion: String = ""
 ) {
     val hasCustomLocation: Boolean
         get() = latitude != null && longitude != null

@@ -13,9 +13,10 @@ import com.drdisagree.xmorphclock.data.source.calendar.CalendarReader
 import com.drdisagree.xmorphclock.data.source.calendar.CalendarStore
 import com.drdisagree.xmorphclock.data.source.steps.StepsReader
 import com.drdisagree.xmorphclock.data.source.steps.StepsStore
-import com.drdisagree.xmorphclock.data.source.weather.LocationSource
+import com.drdisagree.xmorphclock.data.source.weather.CityLookup
 import com.drdisagree.xmorphclock.data.source.weather.WeatherScheduler
 import com.drdisagree.xmorphclock.data.source.weather.WeatherStore
+import com.drdisagree.xmorphclock.domain.model.CityMatch
 import com.drdisagree.xmorphclock.domain.model.ClockFace
 import com.drdisagree.xmorphclock.domain.model.FaceData
 import com.drdisagree.xmorphclock.domain.model.FaceLayerType
@@ -98,16 +99,30 @@ class FaceDataRepositoryImpl(
     override suspend fun setWeatherLocation(query: String?): Boolean = withContext(Dispatchers.IO) {
         val current = weatherStore.settings
         if (query.isNullOrBlank()) {
-            weatherStore.save(current.copy(latitude = null, longitude = null, locationName = ""))
+            weatherStore.save(current.copy(latitude = null, longitude = null, locationName = "", locationRegion = ""))
             permissions.grant(PermissionGranter.LOCATION)
             WeatherScheduler.refreshNow(context)
             return@withContext true
         }
-        val address = LocationSource(context).search(query.trim()) ?: return@withContext false
-        val name = address.locality ?: address.subAdminArea ?: address.adminArea ?: query.trim()
-        weatherStore.save(current.copy(latitude = address.latitude, longitude = address.longitude, locationName = name))
-        WeatherScheduler.refreshNow(context)
+        val match = CityLookup.search(context, query, current).firstOrNull() ?: return@withContext false
+        setWeatherCity(match)
         true
+    }
+
+    override suspend fun searchCities(query: String): List<CityMatch> = withContext(Dispatchers.IO) {
+        CityLookup.search(context, query, weatherStore.settings)
+    }
+
+    override suspend fun setWeatherCity(city: CityMatch) = withContext(Dispatchers.IO) {
+        weatherStore.save(
+            weatherStore.settings.copy(
+                latitude = city.latitude,
+                longitude = city.longitude,
+                locationName = city.name,
+                locationRegion = city.region
+            )
+        )
+        WeatherScheduler.refreshNow(context)
     }
 
     override suspend fun prepare(face: ClockFace) = withContext(Dispatchers.IO) {

@@ -29,7 +29,8 @@ class WeatherStore(context: Context) {
             latitude = prefs.getString(PrefKeys.WEATHER_LATITUDE, null)?.toDoubleOrNull(),
             longitude = prefs.getString(PrefKeys.WEATHER_LONGITUDE, null)?.toDoubleOrNull(),
             intervalHours = prefs.getInt(PrefKeys.WEATHER_INTERVAL, 1),
-            locationName = prefs.getString(PrefKeys.WEATHER_PLACE, null).orEmpty()
+            locationName = prefs.getString(PrefKeys.WEATHER_PLACE, null).orEmpty(),
+            locationRegion = prefs.getString(PrefKeys.WEATHER_REGION, null).orEmpty()
         )
 
     val snapshot: WeatherSnapshot?
@@ -53,6 +54,7 @@ class WeatherStore(context: Context) {
             putString(PrefKeys.WEATHER_LONGITUDE, settings.longitude?.toString())
             putInt(PrefKeys.WEATHER_INTERVAL, settings.intervalHours)
             putString(PrefKeys.WEATHER_PLACE, settings.locationName)
+            putString(PrefKeys.WEATHER_REGION, settings.locationRegion)
         }
     }
 
@@ -77,7 +79,7 @@ class WeatherStore(context: Context) {
     private companion object {
         val SETTINGS = setOf(
             PrefKeys.WEATHER_PROVIDER, PrefKeys.WEATHER_KEY, PrefKeys.WEATHER_METRIC,
-            PrefKeys.WEATHER_LATITUDE, PrefKeys.WEATHER_LONGITUDE, PrefKeys.WEATHER_INTERVAL, PrefKeys.WEATHER_PLACE
+            PrefKeys.WEATHER_LATITUDE, PrefKeys.WEATHER_LONGITUDE, PrefKeys.WEATHER_INTERVAL, PrefKeys.WEATHER_PLACE, PrefKeys.WEATHER_REGION
         )
     }
 }

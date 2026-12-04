@@ -114,7 +114,9 @@ import com.drdisagree.xmorphclock.domain.usecase.SetDepthWidgetsFrontUseCase
 import com.drdisagree.xmorphclock.domain.usecase.SetOnboardingDoneUseCase
 import com.drdisagree.xmorphclock.domain.usecase.SetThemeModeUseCase
 import com.drdisagree.xmorphclock.domain.usecase.SetUiStyleUseCase
+import com.drdisagree.xmorphclock.domain.usecase.SearchCitiesUseCase
 import com.drdisagree.xmorphclock.domain.usecase.SetWeatherLocationUseCase
+import com.drdisagree.xmorphclock.domain.usecase.SetWeatherCityUseCase
 import com.drdisagree.xmorphclock.domain.usecase.SnapshotWidgetsUseCase
 import com.drdisagree.xmorphclock.domain.usecase.SyncAppliedFaceUseCase
 import com.drdisagree.xmorphclock.domain.usecase.UngroupItemUseCase
@@ -190,6 +192,8 @@ class AppContainer(context: Context) {
     val saveWeatherSettings = SaveWeatherSettingsUseCase(faceDataRepository)
     val refreshWeather = RefreshWeatherUseCase(faceDataRepository)
     val setWeatherLocation = SetWeatherLocationUseCase(faceDataRepository)
+    val searchCities = SearchCitiesUseCase(faceDataRepository)
+    val setWeatherCity = SetWeatherCityUseCase(faceDataRepository)
     val importImage = ImportImageUseCase(imageRepository)
     val importFont = ImportFontUseCase(fontRepository)
     val observeUserFonts = ObserveUserFontsUseCase(fontRepository)

@@ -9,7 +9,17 @@ import com.drdisagree.xmorphclock.R
 @Composable
 fun WeatherSettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val suggestions by viewModel.citySuggestions.collectAsStateWithLifecycle()
     SettingsPage(stringResource(R.string.section_weather), state.loaded, onBack) {
-        WeatherCard(state.weather, state.locationNotFound, viewModel::onWeatherSettingsChange, viewModel::onWeatherLocation, viewModel::onRefreshWeather)
+        WeatherCard(
+            state = state.weather,
+            notFound = state.locationNotFound,
+            suggestions = suggestions,
+            onChange = viewModel::onWeatherSettingsChange,
+            onLocation = viewModel::onWeatherLocation,
+            onCityQuery = viewModel::onCityQuery,
+            onCityPick = viewModel::onCityPick,
+            onRefresh = viewModel::onRefreshWeather
+        )
     }
 }

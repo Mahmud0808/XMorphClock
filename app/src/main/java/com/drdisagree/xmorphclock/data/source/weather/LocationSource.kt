@@ -66,25 +66,25 @@ class LocationSource(private val context: Context) {
         address?.locality ?: address?.subAdminArea ?: address?.adminArea.orEmpty()
     }
 
-    suspend fun search(query: String): Address? = withContext(Dispatchers.IO) {
-        if (!Geocoder.isPresent()) return@withContext null
+    suspend fun search(query: String, limit: Int): List<Address> = withContext(Dispatchers.IO) {
+        if (!Geocoder.isPresent()) return@withContext emptyList()
         val geocoder = Geocoder(context, Locale.getDefault())
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            legacySearch(geocoder, query)
+            legacySearch(geocoder, query, limit)
         } else {
             withTimeoutOrNull(TIMEOUT_MS) {
                 suspendCancellableCoroutine { continuation ->
-                    geocoder.getFromLocationName(query, 1, object : Geocoder.GeocodeListener {
+                    geocoder.getFromLocationName(query, limit, object : Geocoder.GeocodeListener {
                         override fun onGeocode(addresses: MutableList<Address>) {
-                            continuation.resume(addresses.firstOrNull())
+                            continuation.resume(addresses.toList())
                         }
 
                         override fun onError(errorMessage: String?) {
-                            continuation.resume(null)
+                            continuation.resume(emptyList())
                         }
                     })
                 }
-            }
+            }.orEmpty()
         }
     }
 
@@ -93,8 +93,8 @@ class LocationSource(private val context: Context) {
         runCatching { geocoder.getFromLocation(latitude, longitude, 1)?.firstOrNull() }.getOrNull()
 
     @Suppress("DEPRECATION")
-    private fun legacySearch(geocoder: Geocoder, query: String): Address? =
-        runCatching { geocoder.getFromLocationName(query, 1)?.firstOrNull() }.getOrNull()
+    private fun legacySearch(geocoder: Geocoder, query: String, limit: Int): List<Address> =
+        runCatching { geocoder.getFromLocationName(query, limit) }.getOrNull().orEmpty()
 
     private companion object {
         const val FRESH_MS = 30 * 60_000L
