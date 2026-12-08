@@ -18,7 +18,8 @@ data class FaceData(
     val dataUsageBytes: Long? = null,
     val tiles: Map<FaceTile, Int> = emptyMap(),
     val lyrics: Lyrics? = null,
-    val lyricClock: PlaybackClock? = null
+    val lyricClock: PlaybackClock? = null,
+    val bluetooth: List<BluetoothBattery> = emptyList()
 ) {
     fun tileState(tile: FaceTile): Int = tiles[tile] ?: TILE_OFF
 

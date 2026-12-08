@@ -653,6 +653,21 @@
     <string name="data_in_minutes" comment="%1$d = minutes until the event starts">In %1$d min</string>
     <string name="data_tomorrow" comment="%1$s = time or All day">Tomorrow %1$s</string>
     <string name="label_when_no_events">When there are no events</string>
+    <string name="layer_bluetooth_name">Bluetooth device</string>
+    <string name="layer_bluetooth_level">Bluetooth battery</string>
+    <string name="layer_bluetooth_icon">Bluetooth device icon</string>
+    <string name="data_no_device">Not connected</string>
+    <string name="label_when_no_device">When no device is connected</string>
+    <string name="label_device">Device</string>
+    <string name="bluetooth_slot" comment="%1$d = connected device order">Device %1$d</string>
+    <string name="label_battery_part">Battery</string>
+    <string name="bluetooth_part_main">Main</string>
+    <string name="bluetooth_part_left">Left</string>
+    <string name="bluetooth_part_right">Right</string>
+    <string name="bluetooth_part_case">Case</string>
+    <string name="sample_earbuds">Earbuds</string>
+    <string name="sample_watch">Watch</string>
+    <string name="sample_keyboard">Keyboard</string>
     <string name="token_event">Event</string>
     <string name="sample_event">Event title</string>
     <string name="label_max_width">Max width</string>

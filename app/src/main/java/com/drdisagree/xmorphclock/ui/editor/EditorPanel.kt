@@ -77,6 +77,8 @@ import com.drdisagree.xmorphclock.domain.model.FaceSleepStyle
 import com.drdisagree.xmorphclock.domain.model.FaceTextEffect
 import com.drdisagree.xmorphclock.domain.model.FaceTile
 import com.drdisagree.xmorphclock.domain.model.GaugeSource
+import com.drdisagree.xmorphclock.domain.model.BluetoothPart
+import com.drdisagree.xmorphclock.domain.model.BluetoothSlot
 import com.drdisagree.xmorphclock.domain.model.OrderPosition
 import com.drdisagree.xmorphclock.domain.model.StyleKey
 import com.drdisagree.xmorphclock.engine.FaceColors
@@ -246,6 +248,7 @@ private fun ElementSettings(
         if (layer.type == FaceLayerType.GAUGE && state.scope != EditScope.AOD) SourceSection(layer, viewModel)
         if (state.scope != EditScope.AOD) IdleSection(listOf(layer), viewModel)
         if (layer.type in HOURLY_TYPES && state.scope != EditScope.AOD) HourSlotSection(layer, viewModel)
+        if (isBluetoothLayer(layer) && state.scope != EditScope.AOD) BluetoothSlotSection(layer, viewModel)
         if (layer.type == FaceLayerType.LYRIC_LINE && state.scope != EditScope.AOD) HighlightSection(layer, viewModel)
         if (layer.type == FaceLayerType.TILE && state.scope != EditScope.AOD) TileSection(layer, viewModel)
         if ((layer.type == FaceLayerType.CARD || layer.isImage) && state.scope != EditScope.AOD) {
@@ -365,7 +368,7 @@ private fun SourceSection(layer: FaceLayer, viewModel: EditorViewModel) {
     EditorBlock(stringResource(R.string.label_source)) {
         TileRow {
             items(GaugeSource.entries) { source ->
-                TextTile(stringResource(sourceLabel(source)), layer.format == source.key, {
+                TextTile(stringResource(sourceLabel(source)), layer.format.substringBefore(':') == source.key, {
                     viewModel.updateLayer(layer.id, "source") { it.copy(format = source.key) }
                 })
             }
@@ -399,6 +402,7 @@ private fun sourceLabel(source: GaugeSource): Int = when (source) {
     GaugeSource.WEATHER -> R.string.layer_weather_temp
     GaugeSource.HUMIDITY -> R.string.layer_weather_humidity
     GaugeSource.UV -> R.string.layer_uv
+    GaugeSource.BLUETOOTH -> R.string.layer_bluetooth_level
 }
 
 
@@ -542,6 +546,9 @@ private fun layerLabel(layer: FaceLayer): String = stringResource(
         FaceLayerType.EVENT_TITLE -> R.string.layer_event_title
         FaceLayerType.EVENT_TIME -> R.string.layer_event_time
         FaceLayerType.EVENT_ICON -> R.string.layer_event_icon
+        FaceLayerType.BLUETOOTH_NAME -> R.string.layer_bluetooth_name
+        FaceLayerType.BLUETOOTH_LEVEL -> R.string.layer_bluetooth_level
+        FaceLayerType.BLUETOOTH_ICON -> R.string.layer_bluetooth_icon
         FaceLayerType.CARD -> R.string.layer_card
         FaceLayerType.GAUGE -> R.string.layer_gauge
         FaceLayerType.IMAGE -> R.string.layer_image
@@ -729,6 +736,44 @@ private fun HourSlotSection(layer: FaceLayer, viewModel: EditorViewModel) {
 }
 
 @Composable
+private fun BluetoothSlotSection(layer: FaceLayer, viewModel: EditorViewModel) {
+    val slot = BluetoothSlot.parse(layer.format)
+    fun apply(next: BluetoothSlot) {
+        viewModel.updateLayers("bluetoothSlot") { target ->
+            when {
+                target.type in BLUETOOTH_TYPES -> target.copy(format = next.spec)
+                isBluetoothLayer(target) -> target.copy(format = GaugeSource.BLUETOOTH.key + SLOT_SEPARATOR + next.spec)
+                else -> target
+            }
+        }
+    }
+    EditorBlock(stringResource(R.string.label_device)) {
+        TileRow {
+            items((0 until BluetoothSlot.MAX).toList()) { index ->
+                TextTile(stringResource(R.string.bluetooth_slot, index + 1), slot.index == index, { apply(slot.copy(index = index)) })
+            }
+        }
+    }
+    EditorBlock(stringResource(R.string.label_battery_part)) {
+        TileRow {
+            items(BluetoothPart.entries) { part ->
+                TextTile(stringResource(partLabel(part)), slot.part == part, { apply(slot.copy(part = part)) })
+            }
+        }
+    }
+}
+
+private fun isBluetoothLayer(layer: FaceLayer): Boolean =
+    layer.type in BLUETOOTH_TYPES || (layer.type == FaceLayerType.GAUGE && layer.format.substringBefore(SLOT_SEPARATOR) == GaugeSource.BLUETOOTH.key)
+
+private fun partLabel(part: BluetoothPart): Int = when (part) {
+    BluetoothPart.MAIN -> R.string.bluetooth_part_main
+    BluetoothPart.LEFT -> R.string.bluetooth_part_left
+    BluetoothPart.RIGHT -> R.string.bluetooth_part_right
+    BluetoothPart.CASE -> R.string.bluetooth_part_case
+}
+
+@Composable
 private fun HighlightSection(layer: FaceLayer, viewModel: EditorViewModel) {
     EditorBlock(stringResource(R.string.label_word_highlight)) {
         TileRow {
@@ -749,6 +794,7 @@ private fun IdleSection(layers: List<FaceLayer>, viewModel: EditorViewModel) {
         idle.all { it.type in NOTIFICATION_TYPES } -> R.string.label_when_no_notifications
         idle.all { it.type in EVENT_TYPES } -> R.string.label_when_no_events
         idle.all { it.type in LYRIC_TYPES } -> R.string.label_when_no_lyrics
+        idle.all { it.type in BLUETOOTH_TYPES } -> R.string.label_when_no_device
         else -> R.string.label_when_idle
     }
     val hidden = idle.all { it.hideIdle }
@@ -1168,8 +1214,10 @@ private val IDLE_TYPES = setOf(
     FaceLayerType.MEDIA_TITLE, FaceLayerType.MEDIA_ARTIST, FaceLayerType.MEDIA_ICON, FaceLayerType.MEDIA_ART,
     FaceLayerType.NOTIFICATION_COUNT, FaceLayerType.NOTIFICATION_ICON,
     FaceLayerType.EVENT_TITLE, FaceLayerType.EVENT_TIME, FaceLayerType.EVENT_ICON,
-    FaceLayerType.LYRIC_LINE, FaceLayerType.LYRIC_NEXT
+    FaceLayerType.LYRIC_LINE, FaceLayerType.LYRIC_NEXT,
+    FaceLayerType.BLUETOOTH_NAME, FaceLayerType.BLUETOOTH_LEVEL, FaceLayerType.BLUETOOTH_ICON
 )
+private val BLUETOOTH_TYPES = setOf(FaceLayerType.BLUETOOTH_NAME, FaceLayerType.BLUETOOTH_LEVEL, FaceLayerType.BLUETOOTH_ICON)
 private val LYRIC_TYPES = setOf(FaceLayerType.LYRIC_LINE, FaceLayerType.LYRIC_NEXT)
 private val EVENT_TYPES = setOf(FaceLayerType.EVENT_TITLE, FaceLayerType.EVENT_TIME, FaceLayerType.EVENT_ICON)
 private val MEDIA_TYPES = setOf(FaceLayerType.MEDIA_TITLE, FaceLayerType.MEDIA_ARTIST, FaceLayerType.MEDIA_ICON, FaceLayerType.MEDIA_ART)
@@ -1179,4 +1227,5 @@ private val HOURLY_TYPES = setOf(FaceLayerType.HOURLY_TIME, FaceLayerType.HOURLY
 private val ALARM_TYPES = setOf(FaceLayerType.ALARM_TIME, FaceLayerType.ALARM_ICON)
 private val HOUR_SLOTS = listOf(1, 2, 3, 4, 5, 6, 9, 12)
 private const val MAX_EMS = 30f
+private const val SLOT_SEPARATOR = ':'
 private const val MIN_EMS = 1f

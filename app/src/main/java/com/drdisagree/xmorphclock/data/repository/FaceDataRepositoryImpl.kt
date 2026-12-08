@@ -74,6 +74,11 @@ class FaceDataRepositoryImpl(
             lyricClock = SampleFaceData.LYRIC_CLOCK,
             tiles = real.tiles + (FaceTile.MEDIA to FaceData.TILE_ON),
             notificationCount = SampleFaceData.NOTIFICATIONS,
+            bluetooth = SampleFaceData.bluetooth(
+                context.getString(R.string.sample_earbuds),
+                context.getString(R.string.sample_watch),
+                context.getString(R.string.sample_keyboard)
+            ),
             events = real.events.takeIf { it.isNotEmpty() } ?: SampleFaceData.events(context.getString(R.string.sample_event))
         )
     }

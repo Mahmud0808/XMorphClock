@@ -21,7 +21,7 @@ internal class IdleFade(target: Float) {
         start = now
     }
 
-    private companion object {
-        const val DURATION_MS = 320f
+    companion object {
+        const val DURATION_MS = 320L
     }
 }

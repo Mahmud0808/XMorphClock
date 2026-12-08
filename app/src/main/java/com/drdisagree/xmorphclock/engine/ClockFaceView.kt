@@ -368,6 +368,7 @@ class ClockFaceView(
 
     private val phrases by lazy { WordPhrases.from(fontContext.resources) }
     private val idleFades = HashMap<String, IdleFade>()
+    private val idleSettle = Runnable { requestLayout() }
     private var idleGroups: Set<String> = emptySet()
     private val dataPhrases by lazy { DataPhrases.from(fontContext.resources) }
 
@@ -538,7 +539,7 @@ class ClockFaceView(
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val width = MeasureSpec.getSize(widthMeasureSpec).toFloat()
         val now = SystemClock.uptimeMillis()
-        val collapsing = idleFades.filterValues { it.target == 0f }.keys
+        val collapsing = idleFades.filterValues { it.target == 0f || it.value(now) < 1f }.keys
         val full = measureBottom(width, emptySet())
         val bottom = if (collapsing.isEmpty()) {
             full
@@ -574,6 +575,8 @@ class ClockFaceView(
             val target = if (group in idle) 0f else 1f
             idleFades.getOrPut(group) { IdleFade(target) }.moveTo(target, now)
         }
+        removeCallbacks(idleSettle)
+        postDelayed(idleSettle, IdleFade.DURATION_MS + IDLE_SETTLE_SLACK_MS)
         requestLayout()
         invalidate()
     }
@@ -1702,6 +1705,7 @@ class ClockFaceView(
     private fun groupOf(id: String): String = FaceComposer.itemOf(id)?.toString() ?: CLOCK_GROUP
 
     private fun tileAlpha(layer: FaceLayer): Float {
+        if (!layer.hideIdle && FaceValues.isBluetooth(layer) && FaceValues.isEmptySlot(layer, data)) return EMPTY_SLOT_ALPHA
         val tile = layer.tile ?: return 1f
         if (layer.type != FaceLayerType.TILE) return 1f
         return if (data.tileState(tile) == FaceData.TILE_OFF) TILE_OFF_ALPHA else 1f
@@ -2490,6 +2494,8 @@ class ClockFaceView(
         private val REVEAL_EASING = PathInterpolator(0.2f, 0f, 0f, 1f)
         private const val MONO_STEPS = 32f
         private const val DEPTH_FADE = 0.25f
+        private const val EMPTY_SLOT_ALPHA = 0.4f
+        private const val IDLE_SETTLE_SLACK_MS = 16L
         private const val RIM_WIDTH = 0.012f
         private const val RIM_TOP = 0.45f
         private const val RIM_BOTTOM = 0.06f

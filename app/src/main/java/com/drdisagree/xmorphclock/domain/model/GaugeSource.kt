@@ -5,5 +5,6 @@ enum class GaugeSource(val key: String) {
     STEPS("steps"),
     WEATHER("weather"),
     HUMIDITY("humidity"),
-    UV("uv")
+    UV("uv"),
+    BLUETOOTH("bluetooth")
 }

@@ -46,6 +46,9 @@ enum class ElementKind {
     EVENT_TITLE,
     EVENT_TIME,
     EVENT_ICON,
+    BLUETOOTH_NAME,
+    BLUETOOTH_LEVEL,
+    BLUETOOTH_ICON,
     LYRICS,
     LYRICS_NEXT,
     SPACER

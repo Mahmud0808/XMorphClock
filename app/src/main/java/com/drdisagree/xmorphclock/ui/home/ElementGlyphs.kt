@@ -48,5 +48,8 @@ internal fun elementGlyph(kind: ElementKind): String = when (kind) {
     ElementKind.EVENT_TITLE -> "\uE878"
     ElementKind.EVENT_TIME -> "\uE878"
     ElementKind.EVENT_ICON -> "\uE878"
+    ElementKind.BLUETOOTH_NAME -> "\uE1A7"
+    ElementKind.BLUETOOTH_LEVEL -> "\uF004"
+    ElementKind.BLUETOOTH_ICON -> "\uF003"
     ElementKind.SPACER -> "\uEA16"
 }

@@ -91,6 +91,9 @@ object ElementFactory {
         ElementKind.EVENT_TITLE -> listOf(ElementSpec(label(FaceLayerType.EVENT_TITLE), LABEL_SIZE))
         ElementKind.EVENT_TIME -> listOf(ElementSpec(label(FaceLayerType.EVENT_TIME), LABEL_SIZE))
         ElementKind.EVENT_ICON -> listOf(ElementSpec(icon(FaceLayerType.EVENT_ICON), ICON_SIZE))
+        ElementKind.BLUETOOTH_NAME -> listOf(ElementSpec(label(FaceLayerType.BLUETOOTH_NAME, BLUETOOTH_SLOT), LABEL_SIZE))
+        ElementKind.BLUETOOTH_LEVEL -> listOf(ElementSpec(label(FaceLayerType.BLUETOOTH_LEVEL, BLUETOOTH_SLOT), LABEL_SIZE))
+        ElementKind.BLUETOOTH_ICON -> listOf(ElementSpec(icon(FaceLayerType.BLUETOOTH_ICON).copy(format = BLUETOOTH_SLOT), ICON_SIZE))
         ElementKind.SPACER -> listOf(ElementSpec(FaceLayer(id = "", type = FaceLayerType.SPACER, aspect = SPACER_ASPECT, change = FaceChangeStyle.NONE), SPACER_SIZE))
     }
 
@@ -195,4 +198,5 @@ object ElementFactory {
     private const val IMAGE_RADIUS = 0.12f
 
     private const val HOURLY_SLOT = "1"
+    private const val BLUETOOTH_SLOT = "1"
 }

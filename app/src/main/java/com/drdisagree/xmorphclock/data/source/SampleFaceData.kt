@@ -1,5 +1,7 @@
 package com.drdisagree.xmorphclock.data.source
 
+import com.drdisagree.xmorphclock.domain.model.BluetoothBattery
+import com.drdisagree.xmorphclock.domain.model.BluetoothKind
 import com.drdisagree.xmorphclock.domain.model.CalendarEvent
 import com.drdisagree.xmorphclock.domain.model.FaceData
 import com.drdisagree.xmorphclock.domain.model.FaceTile
@@ -56,6 +58,21 @@ object SampleFaceData {
     private const val LYRIC_POSITION = 1700L
     const val CHARGE_REMAINING_MS = 45 * 60_000L
     const val NOTIFICATIONS = 3
+
+    fun bluetooth(earbuds: String, watch: String, keyboard: String): List<BluetoothBattery> = listOf(
+        BluetoothBattery(SAMPLE_EARBUDS, earbuds, BluetoothKind.EARBUDS, level = null, left = EARBUDS_LEFT, right = EARBUDS_RIGHT, case = EARBUDS_CASE),
+        BluetoothBattery(SAMPLE_WATCH, watch, BluetoothKind.WATCH, level = WATCH_LEVEL),
+        BluetoothBattery(SAMPLE_KEYBOARD, keyboard, BluetoothKind.KEYBOARD, level = KEYBOARD_LEVEL)
+    )
+
+    private const val SAMPLE_EARBUDS = "earbuds"
+    private const val SAMPLE_WATCH = "watch"
+    private const val SAMPLE_KEYBOARD = "keyboard"
+    private const val EARBUDS_LEFT = 82
+    private const val EARBUDS_RIGHT = 76
+    private const val EARBUDS_CASE = 54
+    private const val WATCH_LEVEL = 64
+    private const val KEYBOARD_LEVEL = 91
 
     fun events(title: String): List<CalendarEvent> {
         val begin = (System.currentTimeMillis() / HOUR_MS + 2) * HOUR_MS

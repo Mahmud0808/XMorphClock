@@ -1,6 +1,7 @@
 package com.drdisagree.xmorphclock.engine.render
 
 import android.os.SystemClock
+import com.drdisagree.xmorphclock.domain.model.BluetoothSlot
 import com.drdisagree.xmorphclock.domain.model.CalendarEvent
 import com.drdisagree.xmorphclock.domain.model.FaceData
 import com.drdisagree.xmorphclock.domain.model.FaceLayer
@@ -20,7 +21,7 @@ internal object FaceValues {
     private const val KILO = 1024.0
     private val UNITS = arrayOf("B", "KB", "MB", "GB", "TB")
 
-    fun progress(layer: FaceLayer, data: FaceData): Float? = when (layer.format) {
+    fun progress(layer: FaceLayer, data: FaceData): Float? = when (layer.format.substringBefore(':')) {
         GAUGE_BATTERY -> data.batteryLevel?.let { it / 100f }
         GAUGE_STEPS -> data.steps?.let { it / STEP_GOAL }
         GAUGE_WEATHER -> data.weather?.let { weather ->
@@ -29,6 +30,7 @@ internal object FaceValues {
         }
         GAUGE_HUMIDITY -> data.weather?.let { it.humidity / 100f }
         GAUGE_UV -> data.weather?.uvIndex?.let { (it / UV_MAX).coerceIn(0f, 1f) }
+        GAUGE_BLUETOOTH -> BluetoothSlot.parse(layer.format).levelIn(data.bluetooth)?.let { it / 100f }
         else -> null
     }
 
@@ -53,6 +55,9 @@ internal object FaceValues {
             FaceLayerType.EVENT_TITLE -> return nextEvent(data)?.title?.ifBlank { null } ?: phrases.noEvents
             FaceLayerType.EVENT_TIME -> return nextEvent(data)?.let { eventTime(it, data.use24Hour, phrases) }.orEmpty()
             FaceLayerType.EVENT_ICON -> return FaceGlyphs.EVENT
+            FaceLayerType.BLUETOOTH_NAME -> return BluetoothSlot.parse(layer.format).deviceIn(data.bluetooth)?.name ?: phrases.noDevice
+            FaceLayerType.BLUETOOTH_LEVEL -> return BluetoothSlot.parse(layer.format).levelIn(data.bluetooth)?.let { "$it%" } ?: EMPTY
+            FaceLayerType.BLUETOOTH_ICON -> return BluetoothSlot.parse(layer.format).deviceIn(data.bluetooth)?.let { FaceGlyphs.bluetooth(it.kind) } ?: FaceGlyphs.BLUETOOTH
             FaceLayerType.LYRIC_LINE, FaceLayerType.LYRIC_NEXT -> return lyric(layer, data, phrases)
             else -> Unit
         }
@@ -86,7 +91,18 @@ internal object FaceValues {
         FaceLayerType.NOTIFICATION_COUNT, FaceLayerType.NOTIFICATION_ICON -> (data.notificationCount ?: 0) == 0
         FaceLayerType.EVENT_TITLE, FaceLayerType.EVENT_TIME, FaceLayerType.EVENT_ICON -> nextEvent(data) == null
         FaceLayerType.LYRIC_LINE, FaceLayerType.LYRIC_NEXT -> data.lyrics == null
+        FaceLayerType.BLUETOOTH_NAME, FaceLayerType.BLUETOOTH_LEVEL, FaceLayerType.BLUETOOTH_ICON -> isEmptySlot(layer, data)
+        FaceLayerType.GAUGE -> layer.format.substringBefore(':') == GAUGE_BLUETOOTH && isEmptySlot(layer, data)
         FaceLayerType.TILE -> layer.tile?.takeIf { it.media != null }?.let { data.tileState(it) == FaceData.TILE_OFF } == true
+        else -> false
+    }
+
+    fun isEmptySlot(layer: FaceLayer, data: FaceData): Boolean =
+        BluetoothSlot.parse(layer.format).deviceIn(data.bluetooth) == null
+
+    fun isBluetooth(layer: FaceLayer): Boolean = when (layer.type) {
+        FaceLayerType.BLUETOOTH_NAME, FaceLayerType.BLUETOOTH_LEVEL, FaceLayerType.BLUETOOTH_ICON -> true
+        FaceLayerType.GAUGE -> layer.format.substringBefore(':') == GAUGE_BLUETOOTH
         else -> false
     }
 
@@ -193,5 +209,6 @@ private const val HOUR_12 = "h a"
 private const val HOUR_MS = 3_600_000L
 private const val MAX_SLOT = 12
 private const val GAUGE_UV = "uv"
+private const val GAUGE_BLUETOOTH = "bluetooth"
 private const val UV_MAX = 11f
 private const val DAYS_PER_YEAR = 365

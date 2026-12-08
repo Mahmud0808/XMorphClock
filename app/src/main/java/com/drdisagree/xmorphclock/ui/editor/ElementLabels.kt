@@ -51,5 +51,8 @@ internal fun elementLabel(kind: ElementKind): Int = when (kind) {
     ElementKind.EVENT_TITLE -> R.string.layer_event_title
     ElementKind.EVENT_TIME -> R.string.layer_event_time
     ElementKind.EVENT_ICON -> R.string.layer_event_icon
+    ElementKind.BLUETOOTH_NAME -> R.string.layer_bluetooth_name
+    ElementKind.BLUETOOTH_LEVEL -> R.string.layer_bluetooth_level
+    ElementKind.BLUETOOTH_ICON -> R.string.layer_bluetooth_icon
     ElementKind.SPACER -> R.string.layer_spacer
 }

@@ -1,5 +1,6 @@
 package com.drdisagree.xmorphclock.engine.render
 
+import com.drdisagree.xmorphclock.domain.model.BluetoothKind
 import com.drdisagree.xmorphclock.domain.model.FaceData
 import com.drdisagree.xmorphclock.domain.model.FaceTile
 
@@ -61,6 +62,23 @@ internal object FaceGlyphs {
     const val PAUSE = "\uE034"
     const val SKIP_PREVIOUS = "\uE045"
     const val SKIP_NEXT = "\uE044"
+    const val BLUETOOTH = "\uE1A7"
+
+    fun bluetooth(kind: BluetoothKind): String = when (kind) {
+        BluetoothKind.EARBUDS -> "\uF003"
+        BluetoothKind.HEADPHONES -> "\uF01F"
+        BluetoothKind.HEARING_AID -> "\uE023"
+        BluetoothKind.WATCH -> "\uE334"
+        BluetoothKind.SPEAKER -> "\uE32D"
+        BluetoothKind.KEYBOARD -> "\uE312"
+        BluetoothKind.MOUSE -> "\uE323"
+        BluetoothKind.GAMEPAD -> "\uEA28"
+        BluetoothKind.STYLUS -> "\uF604"
+        BluetoothKind.CAR -> "\uEFF7"
+        BluetoothKind.PHONE -> "\uE7BA"
+        BluetoothKind.COMPUTER -> "\uE31E"
+        BluetoothKind.OTHER -> BLUETOOTH
+    }
 
     fun battery(level: Int, charging: Boolean): String {
         val index = ((level.coerceIn(0, 100) * (BATTERY.size - 1)) + 50) / 100

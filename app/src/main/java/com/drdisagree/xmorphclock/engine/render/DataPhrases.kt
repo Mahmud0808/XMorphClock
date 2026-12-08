@@ -20,7 +20,8 @@ internal data class DataPhrases(
     val allDay: String,
     val happeningNow: String,
     val inMinutes: String,
-    val tomorrow: String
+    val tomorrow: String,
+    val noDevice: String
 ) {
     companion object {
         fun from(resources: Resources): DataPhrases = DataPhrases(
@@ -40,7 +41,8 @@ internal data class DataPhrases(
             allDay = resources.getString(R.string.data_all_day),
             happeningNow = resources.getString(R.string.data_happening_now),
             inMinutes = resources.getString(R.string.data_in_minutes),
-            tomorrow = resources.getString(R.string.data_tomorrow)
+            tomorrow = resources.getString(R.string.data_tomorrow),
+            noDevice = resources.getString(R.string.data_no_device)
         )
     }
 }
