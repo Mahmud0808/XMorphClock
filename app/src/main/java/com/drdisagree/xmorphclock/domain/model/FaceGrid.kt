@@ -7,4 +7,7 @@ object FaceGrid {
     const val GAP = 0.0315f
 
     fun width(span: Int): Float = CELL * span + GAP * (span - 1)
+
+    fun blockWidth(face: ClockFace): Float =
+        (face.large as? StackNode)?.width?.takeIf { it > 0f } ?: width(face.span.coerceIn(1, ROW_CELLS))
 }

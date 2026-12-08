@@ -1007,7 +1007,7 @@ private fun FaceThumb(
                     BoxWithConstraints(Modifier.fillMaxWidth().clipToBounds(), contentAlignment = Alignment.TopCenter) {
                         ClockFacePreview(
                             face = preset.face,
-                            modifier = Modifier.requiredWidth(maxWidth / FaceGrid.width(preset.face.span.coerceIn(1, FaceGrid.ROW_CELLS))),
+                            modifier = Modifier.requiredWidth(maxWidth / FaceGrid.blockWidth(preset.face)),
                             fit = false,
                             crop = true
                         )
