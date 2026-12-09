@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import android.view.View
+import com.drdisagree.xmorphclock.xposed.prefs.ModulePrefs
 import com.drdisagree.xmorphclock.xposed.signal.ClockSignals
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -28,7 +29,8 @@ internal class DepthPainter {
             ClockSignals.sleepProgress >= 1f -> 1f
             else -> 0f
         }
-        val alpha = DepthOverlay.opacity * (1f - asleep / FADE).coerceIn(0f, 1f) * ScrimTracker.fade()
+        val wake = if (ModulePrefs.isInstantReveal) 1f - asleep else (1f - asleep / FADE).coerceIn(0f, 1f)
+        val alpha = DepthOverlay.opacity * wake * ScrimTracker.fade()
         if (alpha <= 0f) return
         val (screenWidth, screenHeight) = DepthOverlay.windowSize
         if (screenWidth <= 0 || screenHeight <= 0) return
