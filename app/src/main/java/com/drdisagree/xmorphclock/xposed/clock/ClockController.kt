@@ -82,6 +82,7 @@ object ClockController {
 
     private fun applyProgress(view: ClockFaceView) {
         view.setAmbient(ClockSignals.isAmbient)
+        view.instantReveal = ModulePrefs.isInstantReveal
         view.setAodProgress(ClockSignals.aodProgress)
         view.setSleepProgress(ClockSignals.sleepProgress)
     }

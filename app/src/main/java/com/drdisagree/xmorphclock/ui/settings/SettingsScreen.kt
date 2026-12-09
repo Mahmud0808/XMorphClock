@@ -143,6 +143,12 @@ fun SettingsScreen(
             checked = state.dynamicClock,
             onCheckedChange = viewModel::onDynamicClockChange
         )
+        SwitchCard(
+            title = stringResource(R.string.setting_instant_reveal),
+            summary = stringResource(R.string.setting_instant_reveal_summary),
+            checked = state.instantReveal,
+            onCheckedChange = viewModel::onInstantRevealChange
+        )
         LyricsCard(
             online = state.lyricsOnline,
             onOnlineChange = viewModel::onLyricsOnlineChange,

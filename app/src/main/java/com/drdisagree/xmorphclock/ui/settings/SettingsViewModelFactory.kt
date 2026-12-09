@@ -12,6 +12,7 @@ fun settingsViewModelFactory(container: AppContainer): ViewModelProvider.Factory
             setClockEnabled = container.setClockEnabled,
             setBurnInProtection = container.setBurnInProtection,
             setDynamicClock = container.setDynamicClock,
+            setInstantReveal = container.setInstantReveal,
             setLyricsOnline = container.setLyricsOnline,
             observeNowPlayingLyrics = container.observeNowPlayingLyrics,
             setLyricsTuning = container.setLyricsTuning,

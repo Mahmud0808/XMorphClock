@@ -94,6 +94,9 @@ object ModulePrefs {
     val isDynamicClock: Boolean
         get() = boolean(PrefKeys.DYNAMIC_CLOCK, PrefKeys.DEFAULT_DYNAMIC_CLOCK)
 
+    val isInstantReveal: Boolean
+        get() = boolean(PrefKeys.INSTANT_REVEAL, PrefKeys.DEFAULT_INSTANT_REVEAL)
+
     val isLyricsOnline: Boolean
         get() = boolean(PrefKeys.LYRICS_ONLINE, PrefKeys.DEFAULT_LYRICS_ONLINE)
 

@@ -13,6 +13,7 @@ data class SettingsUiState(
     val clockEnabled: Boolean = true,
     val burnInProtection: Boolean = true,
     val dynamicClock: Boolean = true,
+    val instantReveal: Boolean = false,
     val lyricsOnline: Boolean = true,
     val nowPlaying: NowPlayingLyrics? = null,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,

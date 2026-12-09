@@ -26,6 +26,7 @@ import com.drdisagree.xmorphclock.domain.usecase.RetryDepthUseCase
 import com.drdisagree.xmorphclock.domain.usecase.SaveWeatherSettingsUseCase
 import com.drdisagree.xmorphclock.domain.usecase.SetBurnInProtectionUseCase
 import com.drdisagree.xmorphclock.domain.usecase.SetDynamicClockUseCase
+import com.drdisagree.xmorphclock.domain.usecase.SetInstantRevealUseCase
 import com.drdisagree.xmorphclock.domain.usecase.SetLyricsOnlineUseCase
 import com.drdisagree.xmorphclock.domain.usecase.SetClockEnabledUseCase
 import com.drdisagree.xmorphclock.domain.usecase.SetDepthEnabledUseCase
@@ -62,6 +63,7 @@ class SettingsViewModel(
     private val setClockEnabled: SetClockEnabledUseCase,
     private val setBurnInProtection: SetBurnInProtectionUseCase,
     private val setDynamicClock: SetDynamicClockUseCase,
+    private val setInstantReveal: SetInstantRevealUseCase,
     private val setLyricsOnline: SetLyricsOnlineUseCase,
     observeNowPlayingLyrics: ObserveNowPlayingLyricsUseCase,
     private val setLyricsTuning: SetLyricsTuningUseCase,
@@ -130,6 +132,7 @@ class SettingsViewModel(
             clockEnabled = settings.clockEnabled,
             burnInProtection = settings.burnInProtection,
             dynamicClock = settings.dynamicClock,
+            instantReveal = settings.instantReveal,
             lyricsOnline = settings.lyricsOnline,
             nowPlaying = playing,
             themeMode = settings.themeMode,
@@ -198,6 +201,10 @@ class SettingsViewModel(
 
     fun onBurnInChange(enabled: Boolean) {
         viewModelScope.launch { setBurnInProtection(enabled) }
+    }
+
+    fun onInstantRevealChange(enabled: Boolean) {
+        viewModelScope.launch { setInstantReveal(enabled) }
     }
 
     fun onDynamicClockChange(enabled: Boolean) {

@@ -257,6 +257,7 @@ class ClockFaceView(
         private set
 
     private var ambient = false
+    var instantReveal = false
 
     private val paint = Paint(TEXT_FLAGS).apply { textSize = BASE_SIZE }
     private val outlinePaint = Paint(TEXT_FLAGS).apply {
@@ -1745,7 +1746,7 @@ class ClockFaceView(
         val bitmap = depthBitmap ?: return
         if (backdropFrame.isEmpty) return
         val asleep = max(aodProgress, sleepProgress)
-        val alpha = depthOpacity * (1f - asleep / DEPTH_FADE).coerceIn(0f, 1f)
+        val alpha = depthOpacity * (if (instantReveal) 1f - asleep else (1f - asleep / DEPTH_FADE).coerceIn(0f, 1f))
         if (alpha <= 0f) return
         depthPaint.alpha = (alpha * OPAQUE).roundToInt()
         canvas.drawBitmap(bitmap, null, backdropFrame, depthPaint)
@@ -2003,6 +2004,10 @@ class ClockFaceView(
     }
 
     private fun revealOf(now: Long): Float {
+        if (instantReveal) {
+            revealStart = 0L
+            return if (ambient) 1f - aodProgress else 1f
+        }
         if (aodProgress > 0f && ambient) {
             revealStart = REVEAL_PENDING
             return 0f

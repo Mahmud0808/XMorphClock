@@ -116,6 +116,7 @@ import com.drdisagree.xmorphclock.domain.usecase.SetDepthEnabledUseCase
 import com.drdisagree.xmorphclock.domain.usecase.SetDepthOpacityUseCase
 import com.drdisagree.xmorphclock.domain.usecase.SetDepthWidgetsFrontUseCase
 import com.drdisagree.xmorphclock.domain.usecase.SetDynamicClockUseCase
+import com.drdisagree.xmorphclock.domain.usecase.SetInstantRevealUseCase
 import com.drdisagree.xmorphclock.domain.usecase.SetLyricsOnlineUseCase
 import com.drdisagree.xmorphclock.domain.usecase.SetLyricsTuningUseCase
 import com.drdisagree.xmorphclock.domain.usecase.SetOnboardingDoneUseCase
@@ -223,6 +224,7 @@ class AppContainer(context: Context) {
     val setClockEnabled = SetClockEnabledUseCase(settingsRepository)
     val setBurnInProtection = SetBurnInProtectionUseCase(settingsRepository)
     val setDynamicClock = SetDynamicClockUseCase(settingsRepository)
+    val setInstantReveal = SetInstantRevealUseCase(settingsRepository)
     val setLyricsOnline = SetLyricsOnlineUseCase(settingsRepository)
     val observeNowPlayingLyrics = ObserveNowPlayingLyricsUseCase(lyricsRepository)
     val setLyricsTuning = SetLyricsTuningUseCase(lyricsRepository)
