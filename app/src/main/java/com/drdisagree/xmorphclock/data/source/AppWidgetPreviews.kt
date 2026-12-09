@@ -6,14 +6,17 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
+import android.os.Handler
 import android.os.Looper
 import android.util.LruCache
+import android.util.Size
 import android.view.ContextThemeWrapper
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.RemoteViews
 import androidx.core.graphics.createBitmap
 import com.drdisagree.xmorphclock.domain.model.AppWidgetRef
+import com.drdisagree.xmorphclock.engine.AppWidgetSnapshots
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
@@ -34,6 +37,39 @@ class AppWidgetPreviews(private val context: Context, private val providers: App
     }
     private val renderLock = Mutex()
     private val writer = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
+    private val pending = HashMap<String, String>()
+    private val renders = HashMap<String, Runnable>()
+    private val failed = HashSet<String>()
+
+    fun sized(slot: String, provider: String, widthDp: Int, heightDp: Int): Bitmap? {
+        val key = "$provider$SIZE_SEPARATOR${widthDp}x$heightDp"
+        memory[key]?.let { return it }
+        if (key in failed || pending[slot] == key) return null
+        val info = providers.info(provider) ?: return null
+        if (info.previewLayout == 0) return null
+        pending[slot] = key
+        renders.remove(slot)?.let(main::removeCallbacks)
+        val render = Runnable { render(slot, info, key, Size(widthDp, heightDp)) }
+        renders[slot] = render
+        main.postDelayed(render, SIZED_DELAY_MS)
+        return null
+    }
+
+    private fun render(slot: String, info: AppWidgetProviderInfo, key: String, size: Size) {
+        renders.remove(slot)
+        if (pending.remove(slot) != key) return
+        if (memory[key] == null) {
+            val density = context.resources.displayMetrics.density
+            val bitmap = layout(info, Size((size.width * density).roundToInt().coerceAtLeast(1), (size.height * density).roundToInt().coerceAtLeast(1)))
+            if (bitmap == null) {
+                failed += key
+                return
+            }
+            memory.put(key, bitmap)
+        }
+        AppWidgetSnapshots.notifyChanged()
+    }
 
     fun load(id: String): Bitmap? {
         if (!id.startsWith(AppWidgetRef.PREVIEW_PREFIX)) return null
@@ -82,10 +118,9 @@ class AppWidgetPreviews(private val context: Context, private val providers: App
         }
     }
 
-    private fun layout(info: AppWidgetProviderInfo): Bitmap? {
+    private fun layout(info: AppWidgetProviderInfo, size: Size = AppWidgetSizes.px(info, context.resources.displayMetrics)): Bitmap? {
         if (info.previewLayout == 0) return null
         return runCatching {
-            val size = AppWidgetSizes.px(info, context.resources.displayMetrics)
             val themed = ContextThemeWrapper(context, android.R.style.Theme_DeviceDefault_DayNight)
             val view = RemoteViews(info.provider.packageName, info.previewLayout).apply(themed, FrameLayout(themed))
             view.measure(View.MeasureSpec.makeMeasureSpec(size.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(size.height, View.MeasureSpec.EXACTLY))
@@ -139,5 +174,7 @@ class AppWidgetPreviews(private val context: Context, private val providers: App
         const val MAX_SIDE = 480f
         const val MEMORY_BYTES = 24 * 1024 * 1024
         const val RENDER_GAP_MS = 24L
+        const val SIZED_DELAY_MS = 90L
+        const val SIZE_SEPARATOR = "@"
     }
 }

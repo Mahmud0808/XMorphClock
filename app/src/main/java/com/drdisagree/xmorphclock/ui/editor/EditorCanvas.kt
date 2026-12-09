@@ -93,6 +93,8 @@ fun EditorCanvas(
     onTransformStart: (String) -> Pair<Float, Float>,
     onTransform: (String, Float, Float, Float, Float) -> Unit,
     onGestureEnd: () -> Unit,
+    onStretchStart: (String) -> Pair<Float, Float>? = { null },
+    onStretch: (String, Float, Float) -> Unit = { _, _, _ -> },
     modifier: Modifier = Modifier,
     onBounds: (TargetBounds?) -> Unit = {},
     canRemove: (String) -> Boolean = { false },
@@ -130,6 +132,8 @@ fun EditorCanvas(
         } == true
     })
     val currentTransformStart by rememberUpdatedState(onTransformStart)
+    val currentStretchStart by rememberUpdatedState(onStretchStart)
+    val currentStretch by rememberUpdatedState(onStretch)
     val currentTransform by rememberUpdatedState(onTransform)
     val currentEnd by rememberUpdatedState(onGestureEnd)
 
@@ -240,10 +244,19 @@ fun EditorCanvas(
                         if (selectedRect != null &&
                             hypot(down.position.x - selectedRect.right, down.position.y - selectedRect.bottom) < handlePx
                         ) {
-                            mode = if (currentResizable(currentSelected!!)) MODE_RESIZE else MODE_SCALE
+                            val stretch = currentStretchStart(currentSelected!!)
+                            mode = when {
+                                stretch != null -> MODE_STRETCH
+                                currentResizable(currentSelected!!) -> MODE_RESIZE
+                                else -> MODE_SCALE
+                            }
                             id = currentSelected
                             start = RectF(selectedRect)
-                            axes = if (mode == MODE_RESIZE) currentResizeStart(currentSelected!!) else currentTransformStart(currentSelected!!)
+                            axes = when (mode) {
+                                MODE_STRETCH -> stretch!!
+                                MODE_RESIZE -> currentResizeStart(currentSelected!!)
+                                else -> currentTransformStart(currentSelected!!)
+                            }
                         } else {
                             val hit = dragTarget(rects, down.position, currentSelected)
                             mode = if (hit != null) MODE_MOVE else MODE_NONE
@@ -256,7 +269,7 @@ fun EditorCanvas(
                         var dragging = false
                         var transforming = false
                         var moved = false
-                        var armed = mode == MODE_RESIZE || mode == MODE_SCALE
+                        var armed = mode == MODE_RESIZE || mode == MODE_SCALE || mode == MODE_STRETCH
                         var base = 0f to 0f
                         var zoom = 1f
                         var turn = 0f
@@ -339,6 +352,12 @@ fun EditorCanvas(
                                     val widthFactor = ((start.width() + total.x) / start.width()).coerceAtLeast(MIN_FACTOR)
                                     val heightFactor = ((start.height() + total.y) / start.height()).coerceAtLeast(MIN_FACTOR)
                                     currentResize(target, axes.first * widthFactor, axes.second * heightFactor)
+                                }
+
+                                MODE_STRETCH -> {
+                                    val widthFactor = ((start.width() + total.x) / start.width()).coerceAtLeast(MIN_FACTOR)
+                                    val heightFactor = ((start.height() + total.y) / start.height()).coerceAtLeast(MIN_FACTOR)
+                                    currentStretch(target, axes.first * widthFactor, axes.second * heightFactor)
                                 }
 
                                 MODE_SCALE -> {
@@ -536,6 +555,7 @@ private const val HIT_SLOP = 12f
 private const val MODE_MOVE = 1
 private const val MODE_RESIZE = 2
 private const val MODE_SCALE = 3
+private const val MODE_STRETCH = 4
 private const val MIN_FACTOR = 0.15f
 private const val ROTATION_SNAP = 3f
 private val HANDLE_TOUCH = 28.dp

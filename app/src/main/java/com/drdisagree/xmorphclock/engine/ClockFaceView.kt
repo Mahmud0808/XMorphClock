@@ -102,6 +102,7 @@ class ClockFaceView(
         set(value) {
             if (field == value) return
             val typography = field.layers != value.layers
+            if (appWidgetPreviews.isNotEmpty()) appWidgetPreviews.keys.retainAll(value.layers.filter { it.isAppWidget }.mapTo(HashSet()) { it.id })
             if (instantFace || !morphOnChange) {
                 morphFrom = null
             } else {
@@ -223,6 +224,9 @@ class ClockFaceView(
 
     private val appWidgetFrames = ArrayList<AppWidgetFrame>()
     private var appWidgetsShown = false
+    private val appWidgetPreviews = HashMap<String, Pair<Bitmap, BitmapShader>>()
+    private val appWidgetSlots = HashMap<String, String>()
+    private val snapshotListener: () -> Unit = { postInvalidateOnAnimation() }
 
     private var pressedLayer: FaceLayer? = null
     private var swiping = false
@@ -523,6 +527,7 @@ class ClockFaceView(
         updateTime()
         scheduleSecond()
         scheduleLyrics()
+        if (!liveAppWidgets) AppWidgetSnapshots.addListener(snapshotListener)
     }
 
     override fun onWindowVisibilityChanged(visibility: Int) {
@@ -537,6 +542,7 @@ class ClockFaceView(
     }
 
     override fun onDetachedFromWindow() {
+        AppWidgetSnapshots.removeListener(snapshotListener)
         removeCallbacks(secondTick)
         removeCallbacks(lyricTick)
         try {
@@ -1393,6 +1399,10 @@ class ClockFaceView(
             appWidgetFrames += AppWidgetFrame(layer.id, ref, rect, alpha)
         }
         if (liveAppWidgets) return
+        sizedPreview(layer, ref, width, height)?.let { (bitmap, shader) ->
+            drawBitmap(canvas, layer, bitmap, shader, widthRatio, capRatio, alpha)
+            return
+        }
         val bitmap = FaceImages.get(ref.previewId)
         if (bitmap != null) {
             val shader = imageShaders.getOrPut(bitmap) {
@@ -1408,6 +1418,22 @@ class ClockFaceView(
         artPaint.alpha = (alpha * ART_FILL_ALPHA * OPAQUE).roundToInt()
         canvas.drawRoundRect(cardRect, corner, corner, artPaint)
     }
+
+    private fun sizedPreview(layer: FaceLayer, ref: AppWidgetRef, width: Float, height: Float): Pair<Bitmap, BitmapShader>? {
+        val metrics = resources.displayMetrics
+        val reference = min(metrics.widthPixels, metrics.heightPixels) / metrics.density
+        val scale = drawMatrix.mapRadius(1f) / this.width.coerceAtLeast(1) * reference
+        val widthDp = quantizeDp(width * scale)
+        val heightDp = quantizeDp(height * scale)
+        val slot = appWidgetSlots.getOrPut(layer.id) { "${System.identityHashCode(this)}$SLOT_SEPARATOR${layer.id}" }
+        val bitmap = AppWidgetSnapshots.get(slot, ref.provider, widthDp, heightDp)
+        val shown = appWidgetPreviews[layer.id]
+        if (bitmap == null || shown?.first === bitmap) return shown
+        return (bitmap to BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).linear()).also { appWidgetPreviews[layer.id] = it }
+    }
+
+    private fun quantizeDp(value: Float): Int =
+        ((value / SNAPSHOT_STEP_DP).roundToInt() * SNAPSHOT_STEP_DP).coerceAtLeast(SNAPSHOT_STEP_DP)
 
     private fun drawArt(canvas: Canvas, layer: FaceLayer, widthRatio: Float, capRatio: Float, color: Int, alpha: Float, now: Long): Boolean {
         val current = FaceImages.mediaArt
@@ -2574,6 +2600,8 @@ class ClockFaceView(
         private val MEDIA_LAYERS = setOf(FaceLayerType.MEDIA_TITLE, FaceLayerType.MEDIA_ARTIST, FaceLayerType.MEDIA_ICON, FaceLayerType.MEDIA_ART)
         private const val ART_FADE_MS = 360f
         private const val ART_FILL_ALPHA = 0.16f
+        private const val SNAPSHOT_STEP_DP = 8
+        private const val SLOT_SEPARATOR = "/"
         private const val ART_GLYPH_ALPHA = 0.7f
         private const val ART_GLYPH_SIZE = 0.42f
         private const val ART_GLYPH_WEIGHT = 400

@@ -690,6 +690,8 @@ private fun EditPreview(state: EditorUiState, editor: EditorViewModel, playToken
         onTransformStart = editor::transformBase,
         onTransform = editor::transform,
         onGestureEnd = editor::endGesture,
+        onStretchStart = editor::stretchBase,
+        onStretch = editor::stretch,
         modifier = Modifier.fillMaxSize(),
         onBounds = editor::reportBounds,
         showGuides = guides,

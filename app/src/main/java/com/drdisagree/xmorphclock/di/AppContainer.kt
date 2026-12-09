@@ -131,12 +131,14 @@ import com.drdisagree.xmorphclock.domain.usecase.UngroupItemUseCase
 import com.drdisagree.xmorphclock.domain.usecase.UpdateCompositionUseCase
 import com.drdisagree.xmorphclock.domain.usecase.UpdateStylePresetUseCase
 import com.drdisagree.xmorphclock.engine.FaceFont
+import com.drdisagree.xmorphclock.engine.AppWidgetSnapshots
 import com.drdisagree.xmorphclock.engine.FaceImages
 
 class AppContainer(context: Context) {
 
     init {
         FaceImages.init { appWidgetPreviews.load(it) ?: presetPreviews.load(it) ?: imageStore.load(it) }
+        AppWidgetSnapshots.init { slot, provider, width, height -> appWidgetPreviews.sized(slot, provider, width, height) }
         FaceFont.setUserFonts { fontStore.open(it) ?: previewFonts.open(it) }
     }
 

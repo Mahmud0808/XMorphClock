@@ -511,6 +511,29 @@ class EditorViewModel(
         FaceEditor.write(scoped, listOf(id), current.scope, StyleKey.HEIGHT, height.coerceIn(560f, 788f))
     }
 
+    fun stretchBase(id: String): Pair<Float, Float>? {
+        val current = state.value
+        val face = current.face ?: return null
+        val layer = stretchLayer(face, current, id) ?: return null
+        val width = FaceEditor.read(face, layer.id, current.scope, StyleKey.SIZE)
+        return width to width / layer.aspect.coerceAtLeast(MIN_ASPECT)
+    }
+
+    fun stretch(id: String, width: Float, height: Float) = edit("stretch:$id") { face, current ->
+        val layer = stretchLayer(face, current, id) ?: return@edit face
+        if (!width.isFinite() || !height.isFinite() || width <= 0f || height <= 0f) return@edit face
+        val sized = width.coerceIn(MIN_SIZE, MAX_SIZE)
+        val aspect = (sized / height.coerceIn(MIN_SIZE, MAX_SIZE)).coerceIn(MIN_ASPECT, MAX_ASPECT)
+        val written = FaceEditor.write(face, listOf(layer.id), current.scope, StyleKey.SIZE, sized)
+        FaceEditor.updateLayers(written, listOf(layer.id)) { it.copy(aspect = aspect) }
+    }
+
+    private fun stretchLayer(face: ClockFace, current: EditorUiState, id: String): FaceLayer? {
+        if (current.scope == EditScope.AOD) return null
+        val layer = if (ItemGroups.isGroup(id)) FaceBuilder.groupLayers(face, id).singleOrNull() else FaceEditor.layer(face, id)
+        return layer?.takeIf { it.isAppWidget }
+    }
+
     fun transformBase(id: String): Pair<Float, Float> {
         if (ItemGroups.isGroup(id)) return groupScale(id) to 0f
         val current = state.value
