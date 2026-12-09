@@ -83,7 +83,6 @@ internal object HomeBackdrop {
         val left = centerX + (x - centerX) * scale
         val top = centerY + (y - centerY) * scale
         out.set(left, top, left + bitmap.width * scale, top + bitmap.height * scale)
-        android.util.Log.d("XMDBG", "place zoom=$zoom scale=$scale off=$xOffset,$yOffset x=$x y=$y crop=$crop out=$out")
         return true
     }
 
@@ -99,7 +98,6 @@ internal object HomeBackdrop {
             if (display == null || surface == null) return@execute
             val raw = if (surface === copy) WallpaperCapture.cropFor(engine, display) else null
             val area = raw?.takeIf { it.right <= surface.width && it.bottom <= surface.height }
-            android.util.Log.d("XMDBG", "capture surface=${surface.width}x${surface.height} same=${surface === copy} display=$display crop=$raw used=$area")
             publish(surface, display, area)
         }
     }

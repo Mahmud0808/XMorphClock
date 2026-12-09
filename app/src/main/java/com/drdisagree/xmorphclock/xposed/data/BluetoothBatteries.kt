@@ -65,7 +65,6 @@ internal object BluetoothBatteries {
         if (enabled == value) return
         enabled = value
         if (value) {
-            HookEnv.log("Bluetooth batteries enabled")
             register()
             read()
         } else {
@@ -105,7 +104,6 @@ internal object BluetoothBatteries {
             mainHandler.post {
                 val wasEmpty = devices.isEmpty()
                 if (next != devices) {
-                    if (next.size != devices.size) HookEnv.log("Bluetooth batteries: ${next.joinToString { "${it.kind} ${it.main ?: "-"}%" }.ifEmpty { "none" }}")
                     devices = next
                     notifyChanged()
                 }

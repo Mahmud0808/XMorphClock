@@ -410,7 +410,7 @@ internal object WallpaperCapture {
         val method = manager.javaClass.findMethod(BITMAP_CROPS) { it.parameterTypes.contentEquals(CROPS_SIGNATURE) } ?: return null
         return runCatching {
             (method.invoke(manager, listOf(Point(display.width(), display.height())), which, false) as? List<*>)?.firstOrNull() as? Rect
-        }.onFailure { android.util.Log.d("XMDBG", "crops failed", it) }.getOrNull()?.takeUnless { it.isEmpty }
+        }.getOrNull()?.takeUnless { it.isEmpty }
     }
 
     private fun updateShift(current: RectF?) {

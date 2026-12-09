@@ -84,7 +84,6 @@ internal object LauncherModule {
     }
 
     private fun onOffsets(x: Float, y: Float) {
-        android.util.Log.d("XMDBG", "launcher offsets $x,$y")
         if (x == wallpaperX && y == wallpaperY) return
         wallpaperX = x
         wallpaperY = y
