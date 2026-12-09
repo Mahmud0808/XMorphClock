@@ -1,9 +1,11 @@
 package com.drdisagree.xmorphclock.ui.home
 
+import android.app.Activity
 import android.graphics.RectF
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -279,6 +281,23 @@ fun HomeScreen(
         }
     }
 
+    val appWidgets by viewModel.appWidgets.collectAsStateWithLifecycle()
+    var pickingAppWidget by rememberSaveable { mutableStateOf(false) }
+    val appWidgetSetup = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        viewModel.onAppWidgetSetupResult(result.resultCode == Activity.RESULT_OK)
+    }
+    val setupSkipped = stringResource(R.string.app_widget_setup_skipped)
+    val toastContext = LocalContext.current
+    LaunchedEffect(viewModel) {
+        viewModel.appWidgetSetups.collect { sender ->
+            runCatching { appWidgetSetup.launch(IntentSenderRequest.Builder(sender).build()) }
+                .onFailure { viewModel.onAppWidgetSetupResult(false) }
+        }
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.appWidgetSetupSkipped.collect { Toast.makeText(toastContext, setupSkipped, Toast.LENGTH_SHORT).show() }
+    }
+
     fun closeEditor() {
         fullscreen = false
         viewModel.onEditDone()
@@ -491,11 +510,24 @@ fun HomeScreen(
                     addingElement = false
                     if (kind == ElementKind.IMAGE) {
                         imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    } else if (kind == ElementKind.APP_WIDGET) {
+                        viewModel.onLoadAppWidgets()
+                        pickingAppWidget = true
                     } else {
                         viewModel.onAddElement(kind, elementNames.getValue(kind), defaultText)
                     }
                 },
                 onDismiss = { addingElement = false }
+            )
+            AppWidgetPickerDialog(
+                visible = pickingAppWidget && !editing,
+                options = appWidgets,
+                preview = viewModel::appWidgetPreview,
+                onPick = { option ->
+                    pickingAppWidget = false
+                    viewModel.onAddAppWidget(option)
+                },
+                onDismiss = { pickingAppWidget = false }
             )
             val iconLayer = editorState.primary?.let { id -> editorState.face?.layers?.firstOrNull { it.id == id } }
             IconPickerDialog(

@@ -1,11 +1,15 @@
 package com.drdisagree.xmorphclock.ui.home
 
+import android.content.IntentSender
+import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.drdisagree.xmorphclock.domain.editor.CustomFaces
 import com.drdisagree.xmorphclock.domain.editor.ElementFactory
 import com.drdisagree.xmorphclock.domain.editor.ItemGroups
 import com.drdisagree.xmorphclock.domain.editor.ItemPlacer
+import com.drdisagree.xmorphclock.domain.model.AppWidgetOption
+import com.drdisagree.xmorphclock.domain.model.AppWidgetRef
 import com.drdisagree.xmorphclock.domain.model.ClockFace
 import com.drdisagree.xmorphclock.domain.model.Composition
 import com.drdisagree.xmorphclock.domain.model.CompositionItem
@@ -24,6 +28,8 @@ import com.drdisagree.xmorphclock.domain.usecase.CreateFaceUseCase
 import com.drdisagree.xmorphclock.domain.usecase.DeletePresetUseCase
 import com.drdisagree.xmorphclock.domain.usecase.DuplicatePresetUseCase
 import com.drdisagree.xmorphclock.domain.usecase.ImportImageUseCase
+import com.drdisagree.xmorphclock.domain.usecase.LoadAppWidgetPreviewUseCase
+import com.drdisagree.xmorphclock.domain.usecase.LoadAppWidgetsUseCase
 import com.drdisagree.xmorphclock.domain.usecase.ObserveAppliedFaceUseCase
 import com.drdisagree.xmorphclock.domain.usecase.ObserveFacesUseCase
 import com.drdisagree.xmorphclock.domain.usecase.ObserveLiveWallpaperUseCase
@@ -31,6 +37,7 @@ import com.drdisagree.xmorphclock.domain.usecase.ObserveModuleStatusUseCase
 import com.drdisagree.xmorphclock.domain.usecase.ObserveSettingsUseCase
 import com.drdisagree.xmorphclock.domain.usecase.ObserveStyleStatusUseCase
 import com.drdisagree.xmorphclock.domain.usecase.SaveStylePresetUseCase
+import com.drdisagree.xmorphclock.domain.usecase.SetUpAppWidgetUseCase
 import com.drdisagree.xmorphclock.domain.usecase.UpdateCompositionUseCase
 import com.drdisagree.xmorphclock.domain.usecase.UpdateStylePresetUseCase
 import kotlinx.coroutines.Dispatchers
@@ -64,8 +71,20 @@ class HomeViewModel(
     private val applyClockPreset: ApplyClockPresetUseCase,
     private val saveStylePreset: SaveStylePresetUseCase,
     private val updateStylePreset: UpdateStylePresetUseCase,
-    observeStyleStatus: ObserveStyleStatusUseCase
+    observeStyleStatus: ObserveStyleStatusUseCase,
+    private val loadAppWidgets: LoadAppWidgetsUseCase,
+    private val setUpAppWidget: SetUpAppWidgetUseCase,
+    private val loadAppWidgetPreview: LoadAppWidgetPreviewUseCase
 ) : ViewModel() {
+
+    private val appWidgetList = MutableStateFlow<List<AppWidgetOption>?>(null)
+    private val appWidgetSetupRequests = MutableSharedFlow<IntentSender>(extraBufferCapacity = 1)
+    private val appWidgetSkips = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private var pendingAppWidget: PendingAppWidget? = null
+
+    val appWidgets: StateFlow<List<AppWidgetOption>?> = appWidgetList
+    val appWidgetSetups: SharedFlow<IntentSender> = appWidgetSetupRequests.asSharedFlow()
+    val appWidgetSetupSkipped: SharedFlow<Unit> = appWidgetSkips.asSharedFlow()
 
     private val previewMode = MutableStateFlow(PreviewMode.LARGE)
     private val editing = MutableStateFlow<Int?>(null)
@@ -185,6 +204,40 @@ class HomeViewModel(
             val image = importImage(uri) ?: return@launch
             addCreated(createFace(FaceKind.WIDGET, CustomFaces.image(name, image)))
         }
+    }
+
+    fun onLoadAppWidgets() {
+        viewModelScope.launch { appWidgetList.value = loadAppWidgets() }
+    }
+
+    suspend fun appWidgetPreview(provider: String): Bitmap? = loadAppWidgetPreview(provider)
+
+    fun onAddAppWidget(option: AppWidgetOption) {
+        viewModelScope.launch {
+            val pending = PendingAppWidget(AppWidgetRef.create(option.provider), option)
+            if (option.configurable) {
+                val sender = setUpAppWidget(pending.ref)
+                if (sender != null) {
+                    pendingAppWidget = pending
+                    appWidgetSetupRequests.emit(sender)
+                    return@launch
+                }
+                appWidgetSkips.emit(Unit)
+            }
+            addAppWidget(pending)
+        }
+    }
+
+    fun onAppWidgetSetupResult(done: Boolean) {
+        val pending = pendingAppWidget ?: return
+        pendingAppWidget = null
+        if (done) viewModelScope.launch { addAppWidget(pending) }
+    }
+
+    private suspend fun addAppWidget(pending: PendingAppWidget) {
+        val option = pending.option
+        val face = CustomFaces.element(option.label, ElementFactory.appWidget(pending.ref, option.aspect, option.size)) ?: return
+        addCreated(createFace(FaceKind.WIDGET, face))
     }
 
     private suspend fun addCreated(style: Int) {

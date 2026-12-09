@@ -1,5 +1,6 @@
 package com.drdisagree.xmorphclock.domain.editor
 
+import com.drdisagree.xmorphclock.domain.model.AppWidgetRef
 import com.drdisagree.xmorphclock.domain.model.ElementKind
 import com.drdisagree.xmorphclock.domain.model.ElementSpec
 import com.drdisagree.xmorphclock.domain.model.FaceChangeStyle
@@ -28,6 +29,7 @@ object ElementFactory {
         ElementKind.TEXT -> listOf(ElementSpec(label(FaceLayerType.TEXT, text), LABEL_SIZE))
         ElementKind.ICON -> listOf(ElementSpec(icon(FaceLayerType.TEXT).copy(format = DEFAULT_ICON, font = FILLED_SYMBOLS), ICON_SIZE))
         ElementKind.IMAGE -> emptyList()
+        ElementKind.APP_WIDGET -> emptyList()
         ElementKind.CARD -> listOf(
             ElementSpec(
                 FaceLayer(
@@ -110,6 +112,21 @@ object ElementFactory {
                 sleepOpacity = 0f
             ),
             IMAGE_SIZE
+        )
+    )
+
+    fun appWidget(ref: AppWidgetRef, aspect: Float, size: Float): List<ElementSpec> = listOf(
+        ElementSpec(
+            FaceLayer(
+                id = "",
+                type = FaceLayerType.APP_WIDGET,
+                format = ref.spec,
+                aspect = aspect,
+                radius = APP_WIDGET_RADIUS,
+                change = FaceChangeStyle.NONE,
+                sleepStyle = FaceSleepStyle.HIDE
+            ),
+            size
         )
     )
 
@@ -196,6 +213,7 @@ object ElementFactory {
     private const val SPACER_SIZE = 0.9f
     private const val SPACER_ASPECT = 15f
     private const val IMAGE_RADIUS = 0.12f
+    private const val APP_WIDGET_RADIUS = 0.08f
 
     private const val HOURLY_SLOT = "1"
     private const val BLUETOOTH_SLOT = "1"

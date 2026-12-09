@@ -9,6 +9,7 @@ import androidx.core.view.isVisible
 import com.drdisagree.xmorphclock.BuildConfig
 import com.drdisagree.xmorphclock.data.mapper.ClockFaceJsonMapper
 import com.drdisagree.xmorphclock.data.source.ClockFaces
+import com.drdisagree.xmorphclock.domain.model.AppWidgetRef
 import com.drdisagree.xmorphclock.domain.model.ClockFace
 import com.drdisagree.xmorphclock.domain.model.FaceLayerType
 import com.drdisagree.xmorphclock.engine.ClockFaceView
@@ -31,6 +32,7 @@ class ClockHost {
     private var moduleContext: Context? = null
     private var clockView: ClockFaceView? = null
     private var backdrop: WallpaperBackdrop? = null
+    private var appWidgets: AppWidgetOverlay? = null
 
     val isEnabled: Boolean
         get() = ModulePrefs.isClockEnabled
@@ -55,6 +57,7 @@ class ClockHost {
         val view = clockView ?: return
         val alpha = if (hidden) 0f else 1f
         if (view.alpha != alpha) view.alpha = alpha
+        appWidgets?.let { if (it.alpha != alpha) it.alpha = alpha }
     }
 
     private val slotAttachListener = object : View.OnAttachStateChangeListener {
@@ -117,14 +120,21 @@ class ClockHost {
         val target = attached.filter { it.isVisible }.ifEmpty { attached }
             .maxByOrNull { attachTimes[it] ?: Long.MIN_VALUE } ?: return
         val view = clockView ?: createClock(target.context) ?: return
-        if (view.parent === target) return
+        val overlay = appWidgets
+        if (view.parent === target && (overlay == null || (overlay.parent === target && target.indexOfChild(overlay) > target.indexOfChild(view)))) return
         target.post {
-            if (!target.isAttachedToWindow || view.parent === target) return@post
-            (view.parent as? ViewGroup)?.removeView(view)
-            target.addView(
-                view,
-                ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            )
+            if (!target.isAttachedToWindow) return@post
+            if (view.parent !== target) {
+                (view.parent as? ViewGroup)?.removeView(view)
+                target.addView(
+                    view,
+                    ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                )
+            }
+            if (overlay != null && (overlay.parent !== target || target.indexOfChild(overlay) < target.indexOfChild(view))) {
+                (overlay.parent as? ViewGroup)?.removeView(overlay)
+                target.addView(overlay)
+            }
         }
     }
 
@@ -141,6 +151,11 @@ class ClockHost {
             bindTiles(view)
             ClockController.attach(view)
             backdrop = WallpaperBackdrop(context).also { it.attach(view) }
+            LockAppWidgets.start(context)
+            val overlay = AppWidgetOverlay(context, view)
+            appWidgets = overlay
+            view.liveAppWidgets = true
+            view.onAppWidgets = overlay::update
             HookReporter.clockFace(face.name)
             HomeClockRenderer.start(context, this)
         }
@@ -152,6 +167,7 @@ class ClockHost {
         resolveFace(context)?.let { face ->
             if (face != view.face) {
                 view.face = face
+                appWidgets?.retain(AppWidgetRef.keysOf(listOf(face)))
                 LiveFaceData.configure(face)
                 bindTiles(view)
                 backdrop?.refresh()

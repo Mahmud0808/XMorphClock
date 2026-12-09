@@ -1,5 +1,6 @@
 package com.drdisagree.xmorphclock.ui.editor
 
+import android.content.IntentSender
 import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -9,6 +10,7 @@ import com.drdisagree.xmorphclock.domain.editor.FaceComposer
 import com.drdisagree.xmorphclock.domain.editor.FaceEditor
 import com.drdisagree.xmorphclock.domain.editor.ItemGrouping
 import com.drdisagree.xmorphclock.domain.editor.ItemGroups
+import com.drdisagree.xmorphclock.domain.model.AppWidgetRef
 import com.drdisagree.xmorphclock.domain.model.ClockFace
 import com.drdisagree.xmorphclock.domain.model.ComposedFaces
 import com.drdisagree.xmorphclock.domain.model.CompositionDraft
@@ -32,6 +34,7 @@ import com.drdisagree.xmorphclock.domain.usecase.ImportImageUseCase
 import com.drdisagree.xmorphclock.domain.usecase.ObserveUserFontsUseCase
 import com.drdisagree.xmorphclock.domain.usecase.RemoveFromGroupUseCase
 import com.drdisagree.xmorphclock.domain.usecase.SaveCompositionUseCase
+import com.drdisagree.xmorphclock.domain.usecase.SetUpAppWidgetUseCase
 import com.drdisagree.xmorphclock.domain.usecase.UngroupItemUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -49,7 +52,8 @@ class EditorViewModel(
     observeUserFonts: ObserveUserFontsUseCase,
     private val groupItems: GroupItemsUseCase,
     private val ungroupItem: UngroupItemUseCase,
-    private val removeFromGroup: RemoveFromGroupUseCase
+    private val removeFromGroup: RemoveFromGroupUseCase,
+    private val setUpAppWidget: SetUpAppWidgetUseCase
 ) : ViewModel() {
 
     val userFonts: StateFlow<List<UserFont>> = observeUserFonts()
@@ -374,6 +378,12 @@ class EditorViewModel(
             val image = importImage(uri) ?: return@launch
             edit(Any()) { face, _ -> FaceEditor.updateLayers(face, listOf(id)) { it.copy(format = image.id, aspect = image.aspect) } }
         }
+    }
+
+    fun setUpAppWidget(id: String, onReady: (IntentSender?) -> Unit) {
+        val layer = state.value.face?.layers?.firstOrNull { it.id == id } ?: return
+        val ref = AppWidgetRef.parse(layer.format) ?: return
+        viewModelScope.launch { onReady(setUpAppWidget(ref)) }
     }
 
     fun elementVisible(id: String): Boolean {

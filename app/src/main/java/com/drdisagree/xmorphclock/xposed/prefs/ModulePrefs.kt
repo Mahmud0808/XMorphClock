@@ -64,6 +64,9 @@ object ModulePrefs {
     val events: List<CalendarEvent>
         get() = CalendarJsonMapper.fromJson(string(PrefKeys.CALENDAR_JSON))
 
+    val appWidgetKeys: Set<String>?
+        get() = string(PrefKeys.APP_WIDGET_KEYS)?.split(KEY_SEPARATOR)?.filterTo(HashSet()) { it.isNotEmpty() }
+
     val steps: Int?
         get() = int(PrefKeys.STEPS_TODAY, -1).takeIf { it >= 0 }
 
@@ -304,5 +307,6 @@ object ModulePrefs {
 }
 
 private const val VIEW_PARTS = 4
+private const val KEY_SEPARATOR = ","
 private const val MAX_TRIES = 30
 private const val RETRY_MS = 1_000L

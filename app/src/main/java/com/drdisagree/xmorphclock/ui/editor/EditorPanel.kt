@@ -1,7 +1,9 @@
 package com.drdisagree.xmorphclock.ui.editor
 
 import android.text.format.DateFormat
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -182,6 +184,16 @@ fun EditorPanel(
 }
 
 @Composable
+private fun AodHiddenNote() {
+    Text(
+        stringResource(R.string.app_widget_aod_hidden),
+        style = MaterialTheme.typography.bodyMedium,
+        color = OnInkMuted,
+        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp)
+    )
+}
+
+@Composable
 private fun EmptyHint() {
     Column(
         Modifier
@@ -227,6 +239,10 @@ private fun ElementSettings(
             .padding(bottom = 16.dp)
     ) {
         PanelTitle(stringResource(R.string.panel_element), if (layer.isSymbolLayer && layer.type == FaceLayerType.TEXT) stringResource(R.string.element_icon) else layerLabel(layer))
+        if (layer.isAppWidget && state.scope == EditScope.AOD) {
+            AodHiddenNote()
+            return@Column
+        }
         val itemKey = viewModel.standaloneKey(layer.id)
         if (!(layer.isImage && state.scope == EditScope.AOD)) {
             val shown = itemKey?.let { viewModel.groupVisible(it, state.scope) } ?: viewModel.elementVisible(layer.id)
@@ -244,6 +260,7 @@ private fun ElementSettings(
             if (layer.isSymbolLayer) IconSection(layer, viewModel, onPickIcon) else TextSection(layer, viewModel)
         }
         if (layer.type == FaceLayerType.IMAGE && state.scope != EditScope.AOD) ImageSection(layer, viewModel)
+        if (layer.isAppWidget && state.scope != EditScope.AOD) AppWidgetSection(layer, viewModel)
         if (layer.type == FaceLayerType.DATE && state.scope != EditScope.AOD) FormatSection(layer, viewModel)
         if (layer.type == FaceLayerType.GAUGE && state.scope != EditScope.AOD) SourceSection(layer, viewModel)
         if (state.scope != EditScope.AOD) IdleSection(listOf(layer), viewModel)
@@ -263,7 +280,7 @@ private fun ElementSettings(
             }
             ClockSection(layer, viewModel.value(StyleKey.SIZE), viewModel, onPlayChange, state.scope == EditScope.AOD)
             if (state.scope != EditScope.AOD) PositionSection(state, itemKey ?: layer.id, viewModel)
-            if (!layer.isImage) FontSection(state, layer, viewModel, onPickColor, onPickFont)
+            if (!layer.isImage && !layer.isAppWidget) FontSection(state, layer, viewModel, onPickColor, onPickFont)
             LayoutSection(state, layer, viewModel)
         }
         if (state.scope != EditScope.AOD) {
@@ -310,6 +327,25 @@ private fun ImageSection(layer: FaceLayer, viewModel: EditorViewModel) {
                 TextTile(stringResource(R.string.action_replace), false, {
                     picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 })
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppWidgetSection(layer: FaceLayer, viewModel: EditorViewModel) {
+    val setup = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {}
+    val context = LocalContext.current
+    val unavailable = stringResource(R.string.app_widget_no_settings)
+    EditorBlock(stringResource(R.string.layer_app_widget)) {
+        TileRow {
+            item {
+                TextTile(stringResource(R.string.action_widget_settings), false, {
+                    viewModel.setUpAppWidget(layer.id) { sender ->
+                        val launched = sender != null && runCatching { setup.launch(IntentSenderRequest.Builder(sender).build()) }.isSuccess
+                        if (!launched) Toast.makeText(context, unavailable, Toast.LENGTH_SHORT).show()
+                    }
+                }, width = WIDE_TILE)
             }
         }
     }
@@ -448,8 +484,10 @@ private fun GroupSettings(state: EditorUiState, key: String, viewModel: EditorVi
                 RangeSlider(transform.alpha, GROUP_OPACITY_RANGE, { viewModel.setGroupTransform(key, transform.copy(alpha = it)) })
             }
         }
+        val widgetsOnly = layers.isNotEmpty() && layers.all { it.isAppWidget }
+        if (state.scope == EditScope.AOD && widgetsOnly) AodHiddenNote()
         val shown = viewModel.groupVisible(key, state.scope)
-        EditorBlock(stringResource(R.string.label_visibility)) {
+        if (!(state.scope == EditScope.AOD && widgetsOnly)) EditorBlock(stringResource(R.string.label_visibility)) {
             TileRow {
                 item { TextTile(stringResource(R.string.visibility_visible), shown, { viewModel.setGroupVisible(key, state.scope, true) }) }
                 item { TextTile(stringResource(R.string.visibility_hidden), !shown, { viewModel.setGroupVisible(key, state.scope, false) }) }
@@ -552,6 +590,7 @@ private fun layerLabel(layer: FaceLayer): String = stringResource(
         FaceLayerType.CARD -> R.string.layer_card
         FaceLayerType.GAUGE -> R.string.layer_gauge
         FaceLayerType.IMAGE -> R.string.layer_image
+        FaceLayerType.APP_WIDGET -> R.string.layer_app_widget
         FaceLayerType.MEDIA_ART -> R.string.layer_media_art
         FaceLayerType.SPACER -> R.string.layer_spacer
     }
@@ -685,7 +724,7 @@ private fun ShapeSection(layer: FaceLayer, viewModel: EditorViewModel) {
 
 @Composable
 private fun ClockSection(layer: FaceLayer, size: Float, viewModel: EditorViewModel, onPlayChange: () -> Unit, aod: Boolean) {
-    if (!aod && (layer.isImage || layer.type == FaceLayerType.CARD || layer.type == FaceLayerType.SPACER)) {
+    if (!aod && (layer.isImage || layer.isAppWidget || layer.type == FaceLayerType.CARD || layer.type == FaceLayerType.SPACER)) {
         val width = size
         val height = width / layer.aspect.coerceAtLeast(MIN_ASPECT)
         EditorBlock(stringResource(R.string.label_width), sliderLabel(StyleKey.SIZE, width)) {
@@ -1134,7 +1173,7 @@ private const val FONT_WIDTH = 100
 private const val FONT_HEIGHT = 700
 
 private fun sizeRange(layer: FaceLayer): ClosedFloatingPointRange<Float> = when {
-    layer.isImage -> IMAGE_SIZE_RANGE
+    layer.isImage || layer.isAppWidget -> IMAGE_SIZE_RANGE
     layer.type == FaceLayerType.CARD -> CARD_SIZE_RANGE
     layer.type == FaceLayerType.GAUGE -> GAUGE_SIZE_RANGE
     layer.isTime || layer.isHand -> DIGIT_SIZE_RANGE
@@ -1145,9 +1184,10 @@ private val FaceLayer.isSymbolLayer: Boolean
     get() = isIcon || font.startsWith(SYMBOL_FONT)
 
 private val FaceLayer.isShapeLayer: Boolean
-    get() = type == FaceLayerType.CARD || type == FaceLayerType.GAUGE || isImage || type == FaceLayerType.SPACER
+    get() = type == FaceLayerType.CARD || type == FaceLayerType.GAUGE || isImage || isAppWidget || type == FaceLayerType.SPACER
 
 private val TEXT_SIZE_RANGE = 0.015f..0.8f
+private val WIDE_TILE = 168.dp
 private val SHADOW_RANGE = 0f..1f
 private val CARD_SIZE_RANGE = 0.1f..1.2f
 private val IMAGE_SIZE_RANGE = 0.05f..1.2f

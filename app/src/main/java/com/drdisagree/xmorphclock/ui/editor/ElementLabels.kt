@@ -16,6 +16,7 @@ internal fun elementLabel(kind: ElementKind): Int = when (kind) {
     ElementKind.TEXT -> R.string.layer_text
     ElementKind.ICON -> R.string.element_icon
     ElementKind.IMAGE -> R.string.layer_image
+    ElementKind.APP_WIDGET -> R.string.layer_app_widget
     ElementKind.CARD -> R.string.layer_card
     ElementKind.RING -> R.string.element_ring
     ElementKind.BAR -> R.string.element_bar

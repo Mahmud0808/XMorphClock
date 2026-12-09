@@ -41,6 +41,7 @@ import androidx.core.graphics.withScale
 import androidx.core.graphics.withTranslation
 import com.drdisagree.xmorphclock.domain.editor.FaceComposer
 import com.drdisagree.xmorphclock.domain.editor.ItemGroups
+import com.drdisagree.xmorphclock.domain.model.AppWidgetRef
 import com.drdisagree.xmorphclock.domain.model.ClockFace
 import com.drdisagree.xmorphclock.domain.model.ColumnNode
 import com.drdisagree.xmorphclock.domain.model.FaceAlign
@@ -213,6 +214,15 @@ class ClockFaceView(
             field = value
             isClickable = value != null || onTileTap != null
         }
+
+    var liveAppWidgets = false
+
+    var onAppWidgets: ((List<AppWidgetFrame>) -> Unit)? = null
+
+    var onLayoutRequest: (() -> Unit)? = null
+
+    private val appWidgetFrames = ArrayList<AppWidgetFrame>()
+    private var appWidgetsShown = false
 
     private var pressedLayer: FaceLayer? = null
     private var swiping = false
@@ -412,7 +422,7 @@ class ClockFaceView(
         val value = progress.coerceIn(0f, 1f)
         if (value == aodProgress) return
         aodProgress = value
-        if (face.aodLarge != null || face.aodSmall != null) requestLayout()
+        if (face.aodLarge != null || face.aodSmall != null || face.layers.any { it.isAppWidget }) requestLayout()
         invalidate()
     }
 
@@ -536,6 +546,11 @@ class ClockFaceView(
         super.onDetachedFromWindow()
     }
 
+    override fun requestLayout() {
+        super.requestLayout()
+        onLayoutRequest?.invoke()
+    }
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val width = MeasureSpec.getSize(widthMeasureSpec).toFloat()
         val now = SystemClock.uptimeMillis()
@@ -592,6 +607,7 @@ class ClockFaceView(
         var idleMoving = false
         backdropReveal = revealOf(now)
         if (backdropReveal < 1f && revealStart > 0L) animating = true
+        appWidgetFrames.clear()
 
         fun drawLayer(index: Int, layer: FaceLayer) {
             val text = texts[index] ?: return
@@ -652,7 +668,7 @@ class ClockFaceView(
                 canvas.restore()
                 return
             }
-            if (layer.type == FaceLayerType.CARD || layer.type == FaceLayerType.GAUGE || layer.isImage) {
+            if (layer.type == FaceLayerType.CARD || layer.type == FaceLayerType.GAUGE || layer.isImage || layer.isAppWidget) {
                 drawMatrix.setScale(scale, scale)
                 if (sleepScale != 1f) drawMatrix.postScale(sleepScale, sleepScale, pivotX, pivotY)
                 if (tilted) drawMatrix.postConcat(tiltMatrix)
@@ -664,6 +680,7 @@ class ClockFaceView(
                 when (layer.type) {
                     FaceLayerType.CARD -> drawCard(canvas, layer, widthRatio, placement.capRatio, color, alpha, outlineOf(layer, awake), awake, placement.size)
                     FaceLayerType.IMAGE -> drawImage(canvas, layer, widthRatio, placement.capRatio, alpha)
+                    FaceLayerType.APP_WIDGET -> drawAppWidget(canvas, layer, widthRatio, placement.capRatio, alpha)
                     FaceLayerType.MEDIA_ART -> if (drawArt(canvas, layer, widthRatio, placement.capRatio, color, alpha, now)) animating = true
                     else -> drawGauge(canvas, layer, widthRatio, placement.capRatio, color, alpha, weightOf(layer, placement.weight, awake))
                 }
@@ -901,6 +918,10 @@ class ClockFaceView(
         if (!ordered && !widgetsAboveDepth) drawDepth(canvas)
         if (idleMoving) postOnAnimation { requestLayout() }
         if (animating || idleMoving) postInvalidateOnAnimation()
+        onAppWidgets?.let { listener ->
+            if (appWidgetFrames.isNotEmpty() || appWidgetsShown) listener(appWidgetFrames)
+            appWidgetsShown = appWidgetFrames.isNotEmpty()
+        }
     }
 
     private fun snapshot(): Map<String, Placement> {
@@ -1362,6 +1383,32 @@ class ClockFaceView(
         drawBitmap(canvas, layer, bitmap, shader, widthRatio, capRatio, alpha)
     }
 
+    private fun drawAppWidget(canvas: Canvas, layer: FaceLayer, widthRatio: Float, capRatio: Float, alpha: Float) {
+        val ref = AppWidgetRef.parse(layer.format) ?: return
+        val width = widthRatio * BASE_SIZE
+        val height = capRatio * BASE_SIZE
+        if (onAppWidgets != null) {
+            val rect = RectF(0f, -height, width, 0f)
+            drawMatrix.mapRect(rect)
+            appWidgetFrames += AppWidgetFrame(layer.id, ref, rect, alpha)
+        }
+        if (liveAppWidgets) return
+        val bitmap = FaceImages.get(ref.previewId)
+        if (bitmap != null) {
+            val shader = imageShaders.getOrPut(bitmap) {
+                BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).linear()
+            }
+            drawBitmap(canvas, layer, bitmap, shader, widthRatio, capRatio, alpha)
+            return
+        }
+        val corner = min(width, height) * layer.radius.coerceIn(0f, 0.5f)
+        cardRect.set(0f, -height, width, 0f)
+        artPaint.typeface = null
+        artPaint.color = Color.WHITE
+        artPaint.alpha = (alpha * ART_FILL_ALPHA * OPAQUE).roundToInt()
+        canvas.drawRoundRect(cardRect, corner, corner, artPaint)
+    }
+
     private fun drawArt(canvas: Canvas, layer: FaceLayer, widthRatio: Float, capRatio: Float, color: Int, alpha: Float, now: Long): Boolean {
         val current = FaceImages.mediaArt
         if (current !== artShown) {
@@ -1806,6 +1853,7 @@ class ClockFaceView(
         if (width <= 0f) return emptyMap()
         val shown = if (includeHidden) editedStates(width).first else emptyMap()
         return face.layers.mapIndexedNotNull { index, layer ->
+            if (layer.isAppWidget && aodProgress >= HALF_PROGRESS) return@mapIndexedNotNull null
             val placement = placement(index, width) ?: return@mapIndexedNotNull null
             if (placement.alpha <= 0f && (!includeHidden || layer.id !in shown)) return@mapIndexedNotNull null
             layer.id to boundsOf(placement)
@@ -2064,11 +2112,23 @@ class ClockFaceView(
             framesPalette = FaceColors.paletteVersion
             smallFrames = resolve(face.small, width)
             largeFrames = resolve(face.large, width)
-            aodSmallFrames = face.aodSmall?.let { resolve(it, width) }
-            aodLargeFrames = face.aodLarge?.let { resolve(it, width) }
+            aodSmallFrames = aodFrames(face.aodSmall, face.small, width)
+            aodLargeFrames = aodFrames(face.aodLarge, face.large, width)
         }
         return smallFrames!! to largeFrames!!
     }
+
+    private fun aodFrames(tree: FaceNode?, awake: FaceNode, width: Float): Map<String, Placement>? {
+        val widgets = face.layers.any { it.isAppWidget }
+        val root = tree ?: awake.takeIf { widgets } ?: return null
+        val frames = resolve(root, width)
+        if (!widgets) return frames
+        return frames.mapValues { (id, placement) -> if (layerById(id)?.isAppWidget == true) placement.concealed() else placement }
+    }
+
+    private fun Placement.concealed(): Placement = Placement(
+        left, top, size, 0f, rotation, capRatio, advances, widthAxis, heightAxis, tracking, weight, color, lineHeight, stretch, stretchX, effect, true, tiltX, tiltY, drop, lines, align, groups
+    )
 
     private fun invalidateFrames() {
         smallFrames = null

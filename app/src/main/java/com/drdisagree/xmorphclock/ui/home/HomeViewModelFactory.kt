@@ -22,7 +22,10 @@ fun homeViewModelFactory(container: AppContainer): ViewModelProvider.Factory = v
             applyClockPreset = container.applyClockPreset,
             saveStylePreset = container.saveStylePreset,
             updateStylePreset = container.updateStylePreset,
-            observeStyleStatus = container.observeStyleStatus
+            observeStyleStatus = container.observeStyleStatus,
+            loadAppWidgets = container.loadAppWidgets,
+            setUpAppWidget = container.setUpAppWidget,
+            loadAppWidgetPreview = container.loadAppWidgetPreview
         )
     }
 }

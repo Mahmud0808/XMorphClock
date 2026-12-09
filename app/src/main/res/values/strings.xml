@@ -407,6 +407,14 @@
     <string name="depth_model_unavailable">Needs Play services</string>
     <string name="about_source">Source code</string>
     <string name="layer_image">Image</string>
+    <string name="layer_app_widget">App widget</string>
+    <string name="app_widgets_title">App widgets</string>
+    <string name="app_widgets_empty">No app widgets installed</string>
+    <string name="app_widget_cells">%1$d × %2$d</string>
+    <string name="action_widget_settings">Widget settings</string>
+    <string name="app_widget_setup_skipped">Widget added without setup</string>
+    <string name="app_widget_aod_hidden">App widgets stay hidden on the always-on display</string>
+    <string name="app_widget_no_settings">This widget has no settings</string>
     <string name="label_content">Text</string>
     <string name="text_hint">Type something</string>
     <string name="default_text">Hello</string>
