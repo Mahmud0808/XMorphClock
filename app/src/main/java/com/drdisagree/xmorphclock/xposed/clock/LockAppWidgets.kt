@@ -12,6 +12,7 @@ import android.content.IntentFilter
 import android.content.IntentSender
 import android.content.SharedPreferences
 import android.os.SystemClock
+import android.os.UserManager
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import com.drdisagree.xmorphclock.BuildConfig
@@ -72,15 +73,16 @@ internal object LockAppWidgets {
     fun setListening(value: Boolean) {
         val current = host ?: return
         if (listening == value) return
-        listening = value
+        if (value && !unlocked()) return
         runCatching { if (value) current.startListening() else current.stopListening() }
+            .onSuccess { listening = value }
             .onFailure { HookEnv.log("App widget listening failed", it) }
     }
 
     fun createView(context: Context, ref: AppWidgetRef): AppWidgetHostView? {
         val current = host ?: return null
         val id = bind(ref) ?: return null
-        val info = manager()?.getAppWidgetInfo(id) ?: return null
+        val info = info(id) ?: return null
         return runCatching { current.createView(context, id, info) }
             .onFailure { HookEnv.log("App widget view failed: ${ref.provider}", it) }
             .getOrNull()
@@ -90,8 +92,10 @@ internal object LockAppWidgets {
     private fun bind(ref: AppWidgetRef): Int? {
         val current = host ?: return null
         val manager = manager() ?: return null
+        if (!unlocked()) return null
         stored(ref.key)?.let { id ->
-            if (manager.getAppWidgetInfo(id)?.provider?.flattenToString() == ref.provider) return id
+            val provider = runCatching { manager.getAppWidgetInfo(id) }.getOrElse { return null }?.provider?.flattenToString()
+            if (provider == ref.provider) return id
             delete(ref.key, id)
         }
         val now = SystemClock.uptimeMillis()
@@ -120,6 +124,7 @@ internal object LockAppWidgets {
     private fun prune() {
         val keys = ModulePrefs.appWidgetKeys ?: return
         val current = host ?: return
+        if (!unlocked()) return
         val store = prefs ?: return
         val now = System.currentTimeMillis()
         val kept = HashSet<Int>()
@@ -142,7 +147,14 @@ internal object LockAppWidgets {
         prefs?.edit { remove(key) }
     }
 
-    private fun manager(): AppWidgetManager? = context?.let { AppWidgetManager.getInstance(it) }
+    private fun info(id: Int) = runCatching { manager()?.getAppWidgetInfo(id) }
+        .onFailure { HookEnv.log("App widget info unavailable", it) }
+        .getOrNull()
+
+    private fun unlocked(): Boolean =
+        context?.getSystemService(UserManager::class.java)?.isUserUnlocked != false
+
+    private fun manager(): AppWidgetManager? = context?.let { runCatching { AppWidgetManager.getInstance(it) }.getOrNull() }
 
     private const val STORE = "xmorph_app_widgets"
     private const val ENTRY_SEPARATOR = ":"
