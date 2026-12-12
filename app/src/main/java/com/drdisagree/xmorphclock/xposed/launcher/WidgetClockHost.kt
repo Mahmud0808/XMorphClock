@@ -99,7 +99,7 @@ internal class WidgetClockHost(private val widget: AppWidgetHostView, private va
             surface.holder.addCallback(holderCallback)
         }
         anchor.isFocusable = false
-        anchor.isClickable = false
+        anchor.setOnClickListener { content()?.performClick() }
         anchor.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         anchor.addOnAttachStateChangeListener(attachListener)
         widget.addView(anchor, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -196,6 +196,8 @@ internal class WidgetClockHost(private val widget: AppWidgetHostView, private va
     private fun onDeclined() {
         onSurface(null, null)
     }
+
+    private fun content(): View? = (0 until widget.childCount).map(widget::getChildAt).firstOrNull { it !== anchor }
 
     private fun syncContent() {
         for (index in 0 until widget.childCount) {
