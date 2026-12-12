@@ -236,7 +236,7 @@ object ClockFaceJsonMapper {
             sleepStretchX?.let { put("sleepStretchX", it.toDouble()) }
             activeColor?.let { put("activeColor", it) }
             activeTint?.let { put("activeTint", it.toDouble()) }
-            if (type == FaceLayerType.CARD || type == FaceLayerType.GAUGE || type == FaceLayerType.IMAGE || type == FaceLayerType.MEDIA_ART || type == FaceLayerType.APP_WIDGET || type == FaceLayerType.SPACER) {
+            if (type in BOXED_TYPES) {
                 put("aspect", (aspect.takeIf { it.isFinite() && it > 0f } ?: 1f).toDouble())
                 put("radius", radius.toDouble())
             }
@@ -302,4 +302,14 @@ object ClockFaceJsonMapper {
         }
         return json
     }
+
+    private val BOXED_TYPES = setOf(
+        FaceLayerType.CARD,
+        FaceLayerType.GAUGE,
+        FaceLayerType.IMAGE,
+        FaceLayerType.MEDIA_ART,
+        FaceLayerType.APP_WIDGET,
+        FaceLayerType.SMARTSPACE,
+        FaceLayerType.SPACER
+    )
 }

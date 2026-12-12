@@ -531,7 +531,7 @@ class EditorViewModel(
     private fun stretchLayer(face: ClockFace, current: EditorUiState, id: String): FaceLayer? {
         if (current.scope == EditScope.AOD) return null
         val layer = if (ItemGroups.isGroup(id)) FaceBuilder.groupLayers(face, id).singleOrNull() else FaceEditor.layer(face, id)
-        return layer?.takeIf { it.isAppWidget }
+        return layer?.takeIf { it.isHosted }
     }
 
     fun transformBase(id: String): Pair<Float, Float> {

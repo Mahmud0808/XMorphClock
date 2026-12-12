@@ -261,6 +261,7 @@ private fun ElementSettings(
         }
         if (layer.type == FaceLayerType.IMAGE && state.scope != EditScope.AOD) ImageSection(layer, viewModel)
         if (layer.isAppWidget && state.scope != EditScope.AOD) AppWidgetSection(layer, viewModel)
+        if (layer.isSmartspace && state.scope != EditScope.AOD) SmartspaceSection()
         if (layer.type == FaceLayerType.DATE && state.scope != EditScope.AOD) FormatSection(layer, viewModel)
         if (layer.type == FaceLayerType.GAUGE && state.scope != EditScope.AOD) SourceSection(layer, viewModel)
         if (state.scope != EditScope.AOD) IdleSection(listOf(layer), viewModel)
@@ -276,11 +277,11 @@ private fun ElementSettings(
             ClockSection(layer, viewModel.value(StyleKey.SIZE), viewModel, onPlayChange, state.scope == EditScope.AOD)
         } else {
             if (state.scope == EditScope.AOD) {
-                if (layer.isImage) ImageAodSection(layer, viewModel) else AodSection(layer, viewModel)
+                if (layer.isImage) ImageAodSection(layer, viewModel) else if (!layer.isSmartspace) AodSection(layer, viewModel)
             }
             ClockSection(layer, viewModel.value(StyleKey.SIZE), viewModel, onPlayChange, state.scope == EditScope.AOD)
             if (state.scope != EditScope.AOD) PositionSection(state, itemKey ?: layer.id, viewModel)
-            if (!layer.isImage && !layer.isAppWidget) FontSection(state, layer, viewModel, onPickColor, onPickFont)
+            if (!layer.isImage && !layer.isHosted) FontSection(state, layer, viewModel, onPickColor, onPickFont)
             LayoutSection(state, layer, viewModel)
         }
         if (state.scope != EditScope.AOD) {
@@ -345,6 +346,23 @@ private fun AppWidgetSection(layer: FaceLayer, viewModel: EditorViewModel) {
                         val launched = sender != null && runCatching { setup.launch(IntentSenderRequest.Builder(sender).build()) }.isSuccess
                         if (!launched) Toast.makeText(context, unavailable, Toast.LENGTH_SHORT).show()
                     }
+                }, width = WIDE_TILE)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SmartspaceSection() {
+    val context = LocalContext.current
+    val missing = stringResource(R.string.smartspacer_missing)
+    EditorBlock(stringResource(R.string.layer_smartspace)) {
+        TileRow {
+            item {
+                TextTile(stringResource(R.string.action_smartspacer_settings), false, {
+                    val launch = context.packageManager.getLaunchIntentForPackage(SMARTSPACER_PACKAGE)
+                    val opened = launch != null && runCatching { context.startActivity(launch) }.isSuccess
+                    if (!opened) Toast.makeText(context, missing, Toast.LENGTH_SHORT).show()
                 }, width = WIDE_TILE)
             }
         }
@@ -591,6 +609,7 @@ private fun layerLabel(layer: FaceLayer): String = stringResource(
         FaceLayerType.GAUGE -> R.string.layer_gauge
         FaceLayerType.IMAGE -> R.string.layer_image
         FaceLayerType.APP_WIDGET -> R.string.layer_app_widget
+        FaceLayerType.SMARTSPACE -> R.string.layer_smartspace
         FaceLayerType.MEDIA_ART -> R.string.layer_media_art
         FaceLayerType.SPACER -> R.string.layer_spacer
     }
@@ -724,7 +743,7 @@ private fun ShapeSection(layer: FaceLayer, viewModel: EditorViewModel) {
 
 @Composable
 private fun ClockSection(layer: FaceLayer, size: Float, viewModel: EditorViewModel, onPlayChange: () -> Unit, aod: Boolean) {
-    if (!aod && (layer.isImage || layer.isAppWidget || layer.type == FaceLayerType.CARD || layer.type == FaceLayerType.SPACER)) {
+    if (!aod && (layer.isImage || layer.isHosted || layer.type == FaceLayerType.CARD || layer.type == FaceLayerType.SPACER)) {
         val width = size
         val height = width / layer.aspect.coerceAtLeast(MIN_ASPECT)
         EditorBlock(stringResource(R.string.label_width), sliderLabel(StyleKey.SIZE, width)) {
@@ -1161,6 +1180,7 @@ private fun changeLabel(change: FaceChangeStyle): Int = when (change) {
 }
 
 private const val FONT_WEIGHT = 600
+private const val SMARTSPACER_PACKAGE = "com.kieronquinn.app.smartspacer"
 private val SHEET_DRAG = 32.dp
 private val HANDLE_AREA = 28.dp
 private val HANDLE_TOP = 12.dp
@@ -1173,7 +1193,7 @@ private const val FONT_WIDTH = 100
 private const val FONT_HEIGHT = 700
 
 private fun sizeRange(layer: FaceLayer): ClosedFloatingPointRange<Float> = when {
-    layer.isImage || layer.isAppWidget -> IMAGE_SIZE_RANGE
+    layer.isImage || layer.isHosted -> IMAGE_SIZE_RANGE
     layer.type == FaceLayerType.CARD -> CARD_SIZE_RANGE
     layer.type == FaceLayerType.GAUGE -> GAUGE_SIZE_RANGE
     layer.isTime || layer.isHand -> DIGIT_SIZE_RANGE
@@ -1184,7 +1204,7 @@ private val FaceLayer.isSymbolLayer: Boolean
     get() = isIcon || font.startsWith(SYMBOL_FONT)
 
 private val FaceLayer.isShapeLayer: Boolean
-    get() = type == FaceLayerType.CARD || type == FaceLayerType.GAUGE || isImage || isAppWidget || type == FaceLayerType.SPACER
+    get() = type == FaceLayerType.CARD || type == FaceLayerType.GAUGE || isImage || isHosted || type == FaceLayerType.SPACER
 
 private val TEXT_SIZE_RANGE = 0.015f..0.8f
 private val WIDE_TILE = 168.dp

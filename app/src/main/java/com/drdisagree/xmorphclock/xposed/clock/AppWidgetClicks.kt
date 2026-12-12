@@ -1,7 +1,6 @@
 package com.drdisagree.xmorphclock.xposed.clock
 
 import android.annotation.SuppressLint
-import android.app.KeyguardManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetHostView
 import android.view.View
@@ -38,7 +37,7 @@ internal object AppWidgetClicks {
                     val handled = runCatching { interaction.invoke(fallback, *args.orEmpty()) as? Boolean }.getOrNull() ?: false
                     val view = args?.getOrNull(0) as? View
                     val intent = args?.getOrNull(1) as? PendingIntent
-                    if (handled && view != null && intent?.isActivity == true) dismissKeyguard(view)
+                    if (handled && view != null && intent?.isActivity == true) KeyguardDismiss.request(view.context)
                     handled
                 }
                 "hashCode" -> System.identityHashCode(proxy)
@@ -49,20 +48,9 @@ internal object AppWidgetClicks {
         }
     }
 
-    private fun dismissKeyguard(view: View) {
-        if (view.context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != true) return
-        runCatching {
-            val windowManager = Class.forName(WINDOW_MANAGER_GLOBAL).getMethod(GET_WINDOW_MANAGER).invoke(null) ?: return
-            windowManager.javaClass.findMethod(DISMISS_KEYGUARD) { it.parameterCount == 2 }?.invoke(windowManager, null, null)
-        }.onFailure { HookEnv.log("Keyguard dismiss failed", it) }
-    }
-
     private const val HANDLER_CLASS = "android.widget.RemoteViews\$InteractionHandler"
     private const val HANDLER_NAME = "XMorphAppWidgetClicks"
     private const val DEFAULT_HANDLER = "DEFAULT_INTERACTION_HANDLER"
     private const val ON_INTERACTION = "onInteraction"
     private const val SET_HANDLER = "setInteractionHandler"
-    private const val WINDOW_MANAGER_GLOBAL = "android.view.WindowManagerGlobal"
-    private const val GET_WINDOW_MANAGER = "getWindowManagerService"
-    private const val DISMISS_KEYGUARD = "dismissKeyguard"
 }

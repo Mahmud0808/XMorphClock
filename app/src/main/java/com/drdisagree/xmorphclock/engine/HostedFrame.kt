@@ -3,9 +3,10 @@ package com.drdisagree.xmorphclock.engine
 import android.graphics.RectF
 import com.drdisagree.xmorphclock.domain.model.AppWidgetRef
 
-data class AppWidgetFrame(
+data class HostedFrame(
     val layerId: String,
-    val ref: AppWidgetRef,
+    val key: String,
+    val appWidget: AppWidgetRef?,
     val rect: RectF,
     val alpha: Float
 )

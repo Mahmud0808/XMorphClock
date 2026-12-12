@@ -410,6 +410,16 @@
     <string name="about_source">Source code</string>
     <string name="layer_image">Image</string>
     <string name="layer_app_widget">App widget</string>
+    <string name="layer_smartspace">Smartspacer</string>
+    <string name="smartspacer_missing">Smartspacer isn\'t installed</string>
+    <string name="smartspacer_dialog_title">Set up Smartspacer</string>
+    <string name="smartspacer_dialog_message">At a Glance cards come from Smartspacer, a free app.</string>
+    <string name="smartspacer_step_install">Download and install Smartspacer</string>
+    <string name="smartspacer_step_cards">Open it and pick your lockscreen cards</string>
+    <string name="smartspacer_step_add">Come back and add this element again</string>
+    <string name="smartspacer_step_allow">Lock your phone and tap Allow on the card</string>
+    <string name="smartspacer_dialog_confirm">Download</string>
+    <string name="action_smartspacer_settings">Smartspacer settings</string>
     <string name="app_widgets_title">App widgets</string>
     <string name="app_widgets_empty">No app widgets installed</string>
     <string name="app_widget_cells">%1$d × %2$d</string>

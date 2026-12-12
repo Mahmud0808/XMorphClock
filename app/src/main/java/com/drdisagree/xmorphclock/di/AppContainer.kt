@@ -12,6 +12,7 @@ import com.drdisagree.xmorphclock.data.repository.LicenseRepositoryImpl
 import com.drdisagree.xmorphclock.data.repository.LyricsRepositoryImpl
 import com.drdisagree.xmorphclock.data.repository.PresetTransferRepositoryImpl
 import com.drdisagree.xmorphclock.data.repository.SettingsRepositoryImpl
+import com.drdisagree.xmorphclock.data.repository.SmartspacerRepositoryImpl
 import com.drdisagree.xmorphclock.data.repository.StatusRepositoryImpl
 import com.drdisagree.xmorphclock.data.repository.WallpaperRepositoryImpl
 import com.drdisagree.xmorphclock.data.source.AppWidgetPreviews
@@ -50,6 +51,7 @@ import com.drdisagree.xmorphclock.domain.repository.LicenseRepository
 import com.drdisagree.xmorphclock.domain.repository.LyricsRepository
 import com.drdisagree.xmorphclock.domain.repository.PresetTransferRepository
 import com.drdisagree.xmorphclock.domain.repository.SettingsRepository
+import com.drdisagree.xmorphclock.domain.repository.SmartspacerRepository
 import com.drdisagree.xmorphclock.domain.repository.StatusRepository
 import com.drdisagree.xmorphclock.domain.repository.WallpaperRepository
 import com.drdisagree.xmorphclock.domain.usecase.AllowLyricsNetworkUseCase
@@ -73,6 +75,7 @@ import com.drdisagree.xmorphclock.domain.usecase.GroupItemsUseCase
 import com.drdisagree.xmorphclock.domain.usecase.ImportFontUseCase
 import com.drdisagree.xmorphclock.domain.usecase.ImportImageUseCase
 import com.drdisagree.xmorphclock.domain.usecase.ImportPresetsUseCase
+import com.drdisagree.xmorphclock.domain.usecase.IsSmartspacerInstalledUseCase
 import com.drdisagree.xmorphclock.domain.usecase.LoadAppWidgetPreviewUseCase
 import com.drdisagree.xmorphclock.domain.usecase.LoadAppWidgetsUseCase
 import com.drdisagree.xmorphclock.domain.usecase.ObserveAppliedFaceUseCase
@@ -131,8 +134,8 @@ import com.drdisagree.xmorphclock.domain.usecase.SyncAppliedFaceUseCase
 import com.drdisagree.xmorphclock.domain.usecase.UngroupItemUseCase
 import com.drdisagree.xmorphclock.domain.usecase.UpdateCompositionUseCase
 import com.drdisagree.xmorphclock.domain.usecase.UpdateStylePresetUseCase
-import com.drdisagree.xmorphclock.engine.FaceFont
 import com.drdisagree.xmorphclock.engine.AppWidgetSnapshots
+import com.drdisagree.xmorphclock.engine.FaceFont
 import com.drdisagree.xmorphclock.engine.FaceImages
 
 class AppContainer(context: Context) {
@@ -160,6 +163,7 @@ class AppContainer(context: Context) {
     private val appWidgetProviders = AppWidgetProviders(context)
     private val appWidgetPreviews = AppWidgetPreviews(context, appWidgetProviders)
     private val appWidgetRepository: AppWidgetRepository = AppWidgetRepositoryImpl(appWidgetProviders, appWidgetPreviews, AppWidgetSetupSource(context))
+    private val smartspacerRepository: SmartspacerRepository = SmartspacerRepositoryImpl(context)
     private val previewFonts = PresetPreviewFonts(context)
     private val fontRepository: FontRepository = FontRepositoryImpl(fontStore)
     private val subjectSegmenter = SubjectSegmenter(context)
@@ -256,6 +260,7 @@ class AppContainer(context: Context) {
     val loadAppWidgets = LoadAppWidgetsUseCase(appWidgetRepository)
     val setUpAppWidget = SetUpAppWidgetUseCase(appWidgetRepository)
     val loadAppWidgetPreview = LoadAppWidgetPreviewUseCase(appWidgetRepository)
+    val isSmartspacerInstalled = IsSmartspacerInstalledUseCase(smartspacerRepository)
 
     suspend fun handleLockscreenFrame(key: String, scale: Float) {
         val frame = wallpaperRepository.onLockscreenFrame(scale) ?: return

@@ -8,18 +8,23 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.util.Size
 import android.util.SizeF
+import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.core.view.isInvisible
-import com.drdisagree.xmorphclock.engine.AppWidgetFrame
 import com.drdisagree.xmorphclock.engine.ClockFaceView
+import com.drdisagree.xmorphclock.engine.HostedFrame
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @SuppressLint("ViewConstructor")
-internal class AppWidgetOverlay(context: Context, private val clock: ClockFaceView) : FrameLayout(context) {
+internal class HostedViewOverlay(
+    context: Context,
+    private val clock: ClockFaceView,
+    private val module: Context
+) : FrameLayout(context) {
 
-    private val views = HashMap<String, AppWidgetHostView>()
+    private val views = HashMap<String, View>()
     private val sizes = HashMap<String, Size>()
     private val targets = HashMap<String, RectF>()
     private val misses = HashMap<String, Long>()
@@ -36,12 +41,12 @@ internal class AppWidgetOverlay(context: Context, private val clock: ClockFaceVi
         clock.onLayoutRequest = ::forceLayout
     }
 
-    fun update(frames: List<AppWidgetFrame>) {
+    fun update(frames: List<HostedFrame>) {
         mirrorClock()
         val seen = HashSet<String>()
         var resize = false
         frames.forEach { frame ->
-            val key = frame.ref.key
+            val key = frame.key
             if (!seen.add(key)) return@forEach
             val view = views[key] ?: create(frame) ?: return@forEach
             val rect = frame.rect
@@ -69,7 +74,7 @@ internal class AppWidgetOverlay(context: Context, private val clock: ClockFaceVi
             targets.remove(key)
         }
         misses.keys.retainAll(keys)
-        LockAppWidgets.setListening(isAttachedToWindow && views.isNotEmpty())
+        syncListening()
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -79,7 +84,7 @@ internal class AppWidgetOverlay(context: Context, private val clock: ClockFaceVi
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        LockAppWidgets.setListening(views.isNotEmpty())
+        syncListening()
     }
 
     override fun onDetachedFromWindow() {
@@ -88,11 +93,11 @@ internal class AppWidgetOverlay(context: Context, private val clock: ClockFaceVi
         super.onDetachedFromWindow()
     }
 
-    private fun create(frame: AppWidgetFrame): AppWidgetHostView? {
-        val key = frame.ref.key
+    private fun create(frame: HostedFrame): View? {
+        val key = frame.key
         val now = SystemClock.uptimeMillis()
         misses[key]?.let { if (now - it < RETRY_MS) return null }
-        val view = LockAppWidgets.createView(context, frame.ref)
+        val view = frame.appWidget?.let { LockAppWidgets.createView(context, it) } ?: if (frame.appWidget == null) LockSmartspace.createView(context, module) else null
         if (view == null) {
             misses[key] = now
             return null
@@ -100,17 +105,23 @@ internal class AppWidgetOverlay(context: Context, private val clock: ClockFaceVi
         misses.remove(key)
         views[key] = view
         addView(view, LayoutParams(1, 1))
-        LockAppWidgets.setListening(isAttachedToWindow)
+        syncListening()
         return view
     }
 
-    private fun applySize(key: String, view: AppWidgetHostView, rect: RectF): Size {
+    private fun syncListening() {
+        LockAppWidgets.setListening(isAttachedToWindow && views.values.any { it is AppWidgetHostView })
+    }
+
+    private fun applySize(key: String, view: View, rect: RectF): Size {
         val size = Size(rect.width().roundToInt().coerceAtLeast(1), rect.height().roundToInt().coerceAtLeast(1))
         if (sizes[key] == size) return size
         sizes[key] = size
         view.layoutParams = LayoutParams(size.width, size.height)
-        val density = resources.displayMetrics.density
-        runCatching { view.updateAppWidgetSize(Bundle(), listOf(SizeF(size.width / density, size.height / density))) }
+        if (view is AppWidgetHostView) {
+            val density = resources.displayMetrics.density
+            runCatching { view.updateAppWidgetSize(Bundle(), listOf(SizeF(size.width / density, size.height / density))) }
+        }
         return size
     }
 

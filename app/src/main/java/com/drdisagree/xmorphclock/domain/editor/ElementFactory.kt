@@ -30,6 +30,20 @@ object ElementFactory {
         ElementKind.ICON -> listOf(ElementSpec(icon(FaceLayerType.TEXT).copy(format = DEFAULT_ICON, font = FILLED_SYMBOLS), ICON_SIZE))
         ElementKind.IMAGE -> emptyList()
         ElementKind.APP_WIDGET -> emptyList()
+        ElementKind.SMARTSPACE -> listOf(
+            ElementSpec(
+                FaceLayer(
+                    id = "",
+                    type = FaceLayerType.SMARTSPACE,
+                    format = AppWidgetRef.newKey(),
+                    aspect = SMARTSPACE_ASPECT,
+                    radius = 0f,
+                    change = FaceChangeStyle.NONE,
+                    sleepStyle = FaceSleepStyle.NONE
+                ),
+                SMARTSPACE_SIZE
+            )
+        )
         ElementKind.CARD -> listOf(
             ElementSpec(
                 FaceLayer(
@@ -214,6 +228,8 @@ object ElementFactory {
     private const val SPACER_ASPECT = 15f
     private const val IMAGE_RADIUS = 0.12f
     private const val APP_WIDGET_RADIUS = 0.08f
+    private const val SMARTSPACE_SIZE = 0.92f
+    private const val SMARTSPACE_ASPECT = 2.8f
 
     private const val HOURLY_SLOT = "1"
     private const val BLUETOOTH_SLOT = "1"

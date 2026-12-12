@@ -297,6 +297,10 @@ fun HomeScreen(
     LaunchedEffect(viewModel) {
         viewModel.appWidgetSetupSkipped.collect { Toast.makeText(toastContext, setupSkipped, Toast.LENGTH_SHORT).show() }
     }
+    var askingSmartspacer by remember { mutableStateOf(false) }
+    LaunchedEffect(viewModel) {
+        viewModel.smartspacerMissing.collect { askingSmartspacer = true }
+    }
 
     fun closeEditor() {
         fullscreen = false
@@ -513,12 +517,15 @@ fun HomeScreen(
                     } else if (kind == ElementKind.APP_WIDGET) {
                         viewModel.onLoadAppWidgets()
                         pickingAppWidget = true
+                    } else if (kind == ElementKind.SMARTSPACE) {
+                        viewModel.onAddSmartspace(elementNames.getValue(kind))
                     } else {
                         viewModel.onAddElement(kind, elementNames.getValue(kind), defaultText)
                     }
                 },
                 onDismiss = { addingElement = false }
             )
+            SmartspacerDialog(visible = askingSmartspacer && !editing, onDismiss = { askingSmartspacer = false })
             AppWidgetPickerDialog(
                 visible = pickingAppWidget && !editing,
                 options = appWidgets,

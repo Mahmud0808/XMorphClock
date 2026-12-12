@@ -14,6 +14,7 @@ enum class ElementKind {
     ICON,
     IMAGE,
     APP_WIDGET,
+    SMARTSPACE,
     CARD,
     RING,
     BAR,

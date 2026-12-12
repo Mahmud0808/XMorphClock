@@ -216,14 +216,14 @@ class ClockFaceView(
             isClickable = value != null || onTileTap != null
         }
 
-    var liveAppWidgets = false
+    var liveHostedViews = false
 
-    var onAppWidgets: ((List<AppWidgetFrame>) -> Unit)? = null
+    var onHostedViews: ((List<HostedFrame>) -> Unit)? = null
 
     var onLayoutRequest: (() -> Unit)? = null
 
-    private val appWidgetFrames = ArrayList<AppWidgetFrame>()
-    private var appWidgetsShown = false
+    private val hostedFrames = ArrayList<HostedFrame>()
+    private var hostedShown = false
     private val appWidgetPreviews = HashMap<String, Pair<Bitmap, BitmapShader>>()
     private val appWidgetSlots = HashMap<String, String>()
     private val snapshotListener: () -> Unit = { postInvalidateOnAnimation() }
@@ -528,7 +528,7 @@ class ClockFaceView(
         updateTime()
         scheduleSecond()
         scheduleLyrics()
-        if (!liveAppWidgets) AppWidgetSnapshots.addListener(snapshotListener)
+        if (!liveHostedViews) AppWidgetSnapshots.addListener(snapshotListener)
     }
 
     override fun onWindowVisibilityChanged(visibility: Int) {
@@ -614,7 +614,7 @@ class ClockFaceView(
         var idleMoving = false
         backdropReveal = revealOf(now)
         if (backdropReveal < 1f && revealStart > 0L) animating = true
-        appWidgetFrames.clear()
+        hostedFrames.clear()
 
         fun drawLayer(index: Int, layer: FaceLayer) {
             val text = texts[index] ?: return
@@ -675,7 +675,7 @@ class ClockFaceView(
                 canvas.restore()
                 return
             }
-            if (layer.type == FaceLayerType.CARD || layer.type == FaceLayerType.GAUGE || layer.isImage || layer.isAppWidget) {
+            if (layer.type == FaceLayerType.CARD || layer.type == FaceLayerType.GAUGE || layer.isImage || layer.isHosted) {
                 drawMatrix.setScale(scale, scale)
                 if (sleepScale != 1f) drawMatrix.postScale(sleepScale, sleepScale, pivotX, pivotY)
                 if (tilted) drawMatrix.postConcat(tiltMatrix)
@@ -688,6 +688,7 @@ class ClockFaceView(
                     FaceLayerType.CARD -> drawCard(canvas, layer, widthRatio, placement.capRatio, color, alpha, outlineOf(layer, awake), awake, placement.size)
                     FaceLayerType.IMAGE -> drawImage(canvas, layer, widthRatio, placement.capRatio, alpha)
                     FaceLayerType.APP_WIDGET -> drawAppWidget(canvas, layer, widthRatio, placement.capRatio, alpha)
+                    FaceLayerType.SMARTSPACE -> drawSmartspace(canvas, layer, widthRatio, placement.capRatio, alpha)
                     FaceLayerType.MEDIA_ART -> if (drawArt(canvas, layer, widthRatio, placement.capRatio, color, alpha, now)) animating = true
                     else -> drawGauge(canvas, layer, widthRatio, placement.capRatio, color, alpha, weightOf(layer, placement.weight, awake))
                 }
@@ -925,9 +926,9 @@ class ClockFaceView(
         if (!ordered && !widgetsAboveDepth) drawDepth(canvas)
         if (idleMoving) postOnAnimation { requestLayout() }
         if (animating || idleMoving) postInvalidateOnAnimation()
-        onAppWidgets?.let { listener ->
-            if (appWidgetFrames.isNotEmpty() || appWidgetsShown) listener(appWidgetFrames)
-            appWidgetsShown = appWidgetFrames.isNotEmpty()
+        onHostedViews?.let { listener ->
+            if (hostedFrames.isNotEmpty() || hostedShown) listener(hostedFrames)
+            hostedShown = hostedFrames.isNotEmpty()
         }
     }
 
@@ -1394,12 +1395,8 @@ class ClockFaceView(
         val ref = AppWidgetRef.parse(layer.format) ?: return
         val width = widthRatio * BASE_SIZE
         val height = capRatio * BASE_SIZE
-        if (onAppWidgets != null) {
-            val rect = RectF(0f, -height, width, 0f)
-            drawMatrix.mapRect(rect)
-            appWidgetFrames += AppWidgetFrame(layer.id, ref, rect, alpha)
-        }
-        if (liveAppWidgets) return
+        recordHosted(layer, ref.key, ref, width, height, alpha)
+        if (liveHostedViews) return
         sizedPreview(layer, ref, width, height)?.let { (bitmap, shader) ->
             drawBitmap(canvas, layer, bitmap, shader, widthRatio, capRatio, alpha)
             return
@@ -1412,6 +1409,26 @@ class ClockFaceView(
             drawBitmap(canvas, layer, bitmap, shader, widthRatio, capRatio, alpha)
             return
         }
+        drawHostedPlaceholder(canvas, layer, width, height, alpha)
+    }
+
+    private fun drawSmartspace(canvas: Canvas, layer: FaceLayer, widthRatio: Float, capRatio: Float, alpha: Float) {
+        val key = layer.format.takeIf { it.isNotEmpty() } ?: return
+        val width = widthRatio * BASE_SIZE
+        val height = capRatio * BASE_SIZE
+        recordHosted(layer, key, null, width, height, alpha)
+        if (liveHostedViews) return
+        drawHostedPlaceholder(canvas, layer, width, height, alpha)
+    }
+
+    private fun recordHosted(layer: FaceLayer, key: String, ref: AppWidgetRef?, width: Float, height: Float, alpha: Float) {
+        if (onHostedViews == null) return
+        val rect = RectF(0f, -height, width, 0f)
+        drawMatrix.mapRect(rect)
+        hostedFrames += HostedFrame(layer.id, key, ref, rect, alpha)
+    }
+
+    private fun drawHostedPlaceholder(canvas: Canvas, layer: FaceLayer, width: Float, height: Float, alpha: Float) {
         val corner = min(width, height) * layer.radius.coerceIn(0f, 0.5f)
         cardRect.set(0f, -height, width, 0f)
         artPaint.typeface = null

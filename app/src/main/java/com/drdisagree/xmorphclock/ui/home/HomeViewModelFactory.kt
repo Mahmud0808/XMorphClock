@@ -24,6 +24,7 @@ fun homeViewModelFactory(container: AppContainer): ViewModelProvider.Factory = v
             updateStylePreset = container.updateStylePreset,
             observeStyleStatus = container.observeStyleStatus,
             loadAppWidgets = container.loadAppWidgets,
+            isSmartspacerInstalled = container.isSmartspacerInstalled,
             setUpAppWidget = container.setUpAppWidget,
             loadAppWidgetPreview = container.loadAppWidgetPreview
         )

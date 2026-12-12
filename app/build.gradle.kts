@@ -119,6 +119,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.navigation3)
     implementation(libs.kotlinx.serialization.core)
     implementation(libs.lyricon.subscriber)
+    implementation(libs.smartspacer.sdk.client)
     implementation(libs.superlyric.api)
     implementation(libs.kyant.backdrop)
     implementation(libs.kyant.shapes)

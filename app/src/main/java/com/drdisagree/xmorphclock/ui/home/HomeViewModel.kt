@@ -29,6 +29,7 @@ import com.drdisagree.xmorphclock.domain.usecase.DeletePresetUseCase
 import com.drdisagree.xmorphclock.domain.usecase.DuplicatePresetUseCase
 import com.drdisagree.xmorphclock.domain.usecase.ImportImageUseCase
 import com.drdisagree.xmorphclock.domain.usecase.LoadAppWidgetPreviewUseCase
+import com.drdisagree.xmorphclock.domain.usecase.IsSmartspacerInstalledUseCase
 import com.drdisagree.xmorphclock.domain.usecase.LoadAppWidgetsUseCase
 import com.drdisagree.xmorphclock.domain.usecase.ObserveAppliedFaceUseCase
 import com.drdisagree.xmorphclock.domain.usecase.ObserveFacesUseCase
@@ -74,17 +75,20 @@ class HomeViewModel(
     observeStyleStatus: ObserveStyleStatusUseCase,
     private val loadAppWidgets: LoadAppWidgetsUseCase,
     private val setUpAppWidget: SetUpAppWidgetUseCase,
-    private val loadAppWidgetPreview: LoadAppWidgetPreviewUseCase
+    private val loadAppWidgetPreview: LoadAppWidgetPreviewUseCase,
+    private val isSmartspacerInstalled: IsSmartspacerInstalledUseCase
 ) : ViewModel() {
 
     private val appWidgetList = MutableStateFlow<List<AppWidgetOption>?>(null)
     private val appWidgetSetupRequests = MutableSharedFlow<IntentSender>(extraBufferCapacity = 1)
     private val appWidgetSkips = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val smartspacerMissingEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private var pendingAppWidget: PendingAppWidget? = null
 
     val appWidgets: StateFlow<List<AppWidgetOption>?> = appWidgetList
     val appWidgetSetups: SharedFlow<IntentSender> = appWidgetSetupRequests.asSharedFlow()
     val appWidgetSetupSkipped: SharedFlow<Unit> = appWidgetSkips.asSharedFlow()
+    val smartspacerMissing: SharedFlow<Unit> = smartspacerMissingEvents.asSharedFlow()
 
     private val previewMode = MutableStateFlow(PreviewMode.LARGE)
     private val editing = MutableStateFlow<Int?>(null)
@@ -211,6 +215,10 @@ class HomeViewModel(
     }
 
     suspend fun appWidgetPreview(provider: String): Bitmap? = loadAppWidgetPreview(provider)
+
+    fun onAddSmartspace(name: String) {
+        if (isSmartspacerInstalled()) onAddElement(ElementKind.SMARTSPACE, name, "") else smartspacerMissingEvents.tryEmit(Unit)
+    }
 
     fun onAddAppWidget(option: AppWidgetOption) {
         viewModelScope.launch {
