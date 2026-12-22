@@ -107,9 +107,10 @@ object OnlineLyricsSource {
     }
 
     private fun lrcmux(key: String, query: LyricsQuery, album: String?, durationMs: Long): OnlineLyricsCandidate? {
+        val artist = query.artist?.takeIf { it.isNotBlank() } ?: return null
         val params = buildList {
             add("title" to query.title)
-            query.artist?.let { add("artist" to it) }
+            add("artist" to artist)
             if (query.strict) album?.let { add("album" to it) }
             if (durationMs > 0) add("duration" to (durationMs / SECOND_MS).toString())
             add("level" to "word")
