@@ -22,18 +22,17 @@ class MyFacesSource(context: Context) {
         .orEmpty()
         .mapNotNull { file ->
             val style = file.nameWithoutExtension.toIntOrNull()?.takeIf(kind::isMine) ?: return@mapNotNull null
-            val face = ClockFaceJsonMapper.fromJson(file.readText()) ?: return@mapNotNull null
+            val face = JsonFiles.read(file)?.let(ClockFaceJsonMapper::fromJson) ?: return@mapNotNull null
             style to face
         }
         .sortedBy { it.first }
         .toMap()
 
-    fun face(style: Int): ClockFace? =
-        File(dir, "$style.$EXTENSION").takeIf { it.isFile }?.let { ClockFaceJsonMapper.fromJson(it.readText()) }
+    fun face(style: Int): ClockFace? = JsonFiles.read(File(dir, "$style.$EXTENSION"))?.let(ClockFaceJsonMapper::fromJson)
 
-    fun layout(style: Int): Composition? =
-        layoutFile(style).takeIf { it.isFile }?.let { CompositionJsonMapper.fromJson(it.readText()) }
+    fun layout(style: Int): Composition? = JsonFiles.read(layoutFile(style))?.let(CompositionJsonMapper::fromJson)
 
+    @Synchronized
     fun create(kind: FaceKind, face: ClockFace): Int {
         val used = load(kind).keys
         val style = (used.maxOrNull() ?: (kind.mineBase - 1)) + 1
@@ -42,12 +41,12 @@ class MyFacesSource(context: Context) {
     }
 
     fun save(style: Int, face: ClockFace) {
-        File(dir, "$style.$EXTENSION").writeText(ClockFaceJsonMapper.toJson(face))
+        JsonFiles.write(File(dir, "$style.$EXTENSION"), ClockFaceJsonMapper.toJson(face))
         version.value++
     }
 
     fun saveLayout(style: Int, layout: Composition?) {
-        if (layout == null) layoutFile(style).delete() else layoutFile(style).writeText(CompositionJsonMapper.toJson(layout))
+        if (layout == null) layoutFile(style).delete() else JsonFiles.write(layoutFile(style), CompositionJsonMapper.toJson(layout))
         version.value++
     }
 

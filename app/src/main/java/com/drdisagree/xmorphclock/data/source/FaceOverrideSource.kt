@@ -19,13 +19,13 @@ class FaceOverrideSource(context: Context) {
         .orEmpty()
         .mapNotNull { file ->
             val style = file.nameWithoutExtension.toIntOrNull() ?: return@mapNotNull null
-            val face = ClockFaceJsonMapper.fromJson(file.readText()) ?: return@mapNotNull null
+            val face = JsonFiles.read(file)?.let(ClockFaceJsonMapper::fromJson) ?: return@mapNotNull null
             style to face
         }
         .toMap()
 
     fun save(style: Int, face: ClockFace) {
-        File(dir, "$style.$EXTENSION").writeText(ClockFaceJsonMapper.toJson(face))
+        JsonFiles.write(File(dir, "$style.$EXTENSION"), ClockFaceJsonMapper.toJson(face))
         version.value++
     }
 
