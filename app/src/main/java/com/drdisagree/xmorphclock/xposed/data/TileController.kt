@@ -28,7 +28,9 @@ internal class TileController(private val context: Context) {
     private val torchId: String? by lazy {
         runCatching {
             camera?.cameraIdList?.firstOrNull { id ->
-                camera.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+                val characteristics = camera.getCameraCharacteristics(id)
+                characteristics.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true &&
+                    characteristics.get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK
             }
         }.getOrNull()
     }
