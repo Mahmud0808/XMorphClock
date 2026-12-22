@@ -1840,7 +1840,7 @@ class ClockFaceView(
         if (onTileTap == null && onMediaAction == null) return super.onTouchEvent(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                pressedLayer = touchTargetAt(event.x, event.y)
+                pressedLayer = if (sleepProgress > 0f || aodProgress > 0f) null else touchTargetAt(event.x, event.y)
                 swiping = false
                 downX = event.x
                 downY = event.y
@@ -1891,6 +1891,7 @@ class ClockFaceView(
     }
 
     private fun activate(layer: FaceLayer) {
+        if (sleepProgress > 0f || aodProgress > 0f) return
         val tile = layer.tile
         val action = tile?.media ?: MediaAction.TOGGLE.takeIf { layer.type in MEDIA_LAYERS }
         when {
