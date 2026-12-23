@@ -14,6 +14,7 @@ import com.drdisagree.xmorphclock.domain.model.FaceData
 import com.drdisagree.xmorphclock.domain.model.FaceTile
 import com.drdisagree.xmorphclock.xposed.hook.HookEnv
 import java.lang.reflect.Proxy
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executor
 
 @SuppressLint("MissingPermission")
@@ -25,7 +26,8 @@ internal class TileController(private val context: Context) {
     private val telephony = context.getSystemService(TelephonyManager::class.java)
     private val audio = context.getSystemService(AudioManager::class.java)
     private val notifications = context.getSystemService(NotificationManager::class.java)
-    private val torchId: String? by lazy {
+    private val torchStates = ConcurrentHashMap<String, Boolean>()
+    private val backFlash: String? by lazy {
         runCatching {
             camera?.cameraIdList?.firstOrNull { id ->
                 val characteristics = camera.getCameraCharacteristics(id)
@@ -35,17 +37,20 @@ internal class TileController(private val context: Context) {
         }.getOrNull()
     }
 
-    @Volatile
-    var torchOn = false
-        private set
+    private val torchId: String?
+        get() = TorchCamera.id ?: backFlash
+
+    private val torchOn: Boolean
+        get() = torchId?.let { torchStates[it] } == true
 
     fun registerTorch(executor: Executor, onChange: () -> Unit) {
-        val id = torchId ?: return
         camera?.registerTorchCallback(executor, object : CameraManager.TorchCallback() {
-            override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
-                if (cameraId != id) return
-                torchOn = enabled
-                onChange()
+            override fun onTorchModeChanged(cameraId: String, enabled: Boolean) = update(cameraId, enabled)
+
+            override fun onTorchModeUnavailable(cameraId: String) = update(cameraId, false)
+
+            private fun update(cameraId: String, enabled: Boolean) {
+                if (torchStates.put(cameraId, enabled) != enabled) onChange()
             }
         })
     }
