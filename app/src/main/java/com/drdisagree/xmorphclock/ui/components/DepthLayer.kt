@@ -1,5 +1,5 @@
 package com.drdisagree.xmorphclock.ui.components
 
-import android.graphics.Bitmap
+import com.drdisagree.xmorphclock.domain.model.DepthSubject
 
-data class DepthLayer(val bitmap: Bitmap, val opacity: Float, val widgetsFront: Boolean)
+data class DepthLayer(val subject: DepthSubject, val opacity: Float, val widgetsFront: Boolean)

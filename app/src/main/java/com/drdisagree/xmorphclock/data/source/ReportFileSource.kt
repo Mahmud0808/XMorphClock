@@ -60,9 +60,9 @@ private val APP_DEPTH_FILES = listOf(
     "lockscreen_frame.png" to "lockscreen_frame.png",
     "lock_wallpaper_transform" to "lock_wallpaper_transform.txt",
     "depth_preview.png" to "depth_preview.png",
-    "shared/depth_subject.png" to "depth_subject_app.png"
+    "shared/${WallpaperContract.DEPTH_FILE}" to "depth_subject_app.png"
 )
-private val FRAMEWORK_SUBJECT_COMMAND = "cat /data/adb/lspd/modules/0/${BuildConfig.APPLICATION_ID}/files/depth_subject.png 2>/dev/null"
+private val FRAMEWORK_SUBJECT_COMMAND = "cat /data/adb/lspd/modules/0/${BuildConfig.APPLICATION_ID}/files/${WallpaperContract.DEPTH_FILE} 2>/dev/null"
 private const val WALLPAPER_INFO_COMMAND =
     "abx2xml /data/system/users/0/wallpaper_info.xml - 2>/dev/null || cat /data/system/users/0/wallpaper_info.xml"
 private const val SURFACE_COMMAND = "dumpsys SurfaceFlinger 2>/dev/null | grep -B4 'IS_WALLPAPER'"

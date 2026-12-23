@@ -28,7 +28,7 @@ class SubjectSegmenter(private val context: Context) {
 
     val state: StateFlow<DepthModelState> = stateFlow.asStateFlow()
 
-    suspend fun subject(bitmap: Bitmap): Bitmap? {
+    suspend fun foreground(bitmap: Bitmap): Bitmap? {
         if (!ensureModel()) return null
         val client = runCatching { segmenter }.getOrNull() ?: return null
         return await(client.process(InputImage.fromBitmap(bitmap, 0)))?.foregroundBitmap

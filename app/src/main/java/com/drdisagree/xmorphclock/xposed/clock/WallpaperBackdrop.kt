@@ -25,6 +25,7 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.core.graphics.scale
 import com.drdisagree.xmorphclock.BuildConfig
 import com.drdisagree.xmorphclock.data.source.WallpaperContract
+import com.drdisagree.xmorphclock.domain.model.DepthSubject
 import com.drdisagree.xmorphclock.engine.ClockFaceView
 import com.drdisagree.xmorphclock.xposed.hook.HookEnv
 import com.drdisagree.xmorphclock.xposed.hook.isVisibleOnScreen
@@ -52,7 +53,7 @@ internal class WallpaperBackdrop(private val context: Context) {
     private var screen = false
     private var liveStamp = 0L
     private var depthKey = 0L
-    private var depth: Bitmap? = null
+    private var depth: DepthSubject? = null
 
     val isLoaded: Boolean
         get() = loaded
@@ -104,7 +105,7 @@ internal class WallpaperBackdrop(private val context: Context) {
         refresh()
     }
 
-    private fun applyDepth(target: ClockFaceView, subject: Bitmap?) {
+    private fun applyDepth(target: ClockFaceView, subject: DepthSubject?) {
         val front = ModulePrefs.depthWidgetsFront
         if ((subject == null) != (DepthOverlay.subject == null)) HookEnv.log("Depth subject ${if (subject == null) "cleared" else "set"}")
         DepthOverlay.update(subject, ModulePrefs.depthOpacity, front)
@@ -231,9 +232,13 @@ internal class WallpaperBackdrop(private val context: Context) {
 
     private fun depthKey(): Long = if (ModulePrefs.depthEnabled) ModulePrefs.depthStamp else 0L
 
-    private fun depthSubject(): Bitmap? = try {
-        ModuleFiles.open(WallpaperContract.DEPTH_FILE, preferApp = true)?.use { descriptor ->
-            BitmapFactory.decodeFileDescriptor(descriptor.fileDescriptor)
+    private fun depthSubject(): DepthSubject? = try {
+        ModulePrefs.depthArea?.let { area ->
+            ModuleFiles.open(WallpaperContract.DEPTH_FILE, preferApp = true)?.use { descriptor ->
+                val file = descriptor.fileDescriptor
+                BitmapFactory.decodeFileDescriptor(file, null, BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.HARDWARE })
+                    ?: BitmapFactory.decodeFileDescriptor(file)
+            }?.let { DepthSubject(it, area) }
         }
     } catch (throwable: Throwable) {
         HookEnv.log("Depth subject unavailable", throwable)

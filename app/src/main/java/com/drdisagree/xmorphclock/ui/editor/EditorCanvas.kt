@@ -214,7 +214,7 @@ fun EditorCanvas(
                     clock.tag = bitmap
                     clock.setBackdrop(bitmap)
                 }
-                clock.setDepth(depth?.bitmap, depth?.opacity ?: 0f, depth?.widgetsFront == true)
+                clock.setDepth(depth?.subject, depth?.opacity ?: 0f, depth?.widgetsFront == true)
                 if (bitmap != null) {
                     clock.setBackdropFrame(backdropFrame(bitmap, widthPx, heightPx, geometry, large))
                 }

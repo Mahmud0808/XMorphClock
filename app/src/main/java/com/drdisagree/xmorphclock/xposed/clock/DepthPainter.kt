@@ -1,5 +1,6 @@
 package com.drdisagree.xmorphclock.xposed.clock
 
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorMatrix
@@ -23,7 +24,8 @@ internal class DepthPainter {
     private var filterKey = Long.MIN_VALUE
 
     fun draw(view: View, canvas: Canvas, clip: Boolean) {
-        val bitmap = DepthOverlay.subject ?: return
+        val subject = DepthOverlay.subject ?: return
+        if (!canvas.isHardwareAccelerated && subject.bitmap.config == Bitmap.Config.HARDWARE) return
         val asleep = when {
             ClockSignals.isAmbient -> max(ClockSignals.aodProgress, ClockSignals.sleepProgress)
             ClockSignals.sleepProgress >= 1f -> 1f
@@ -41,14 +43,20 @@ internal class DepthPainter {
         val scaledHeight = screenHeight * scale
         val left = (screenWidth - scaledWidth) / 2f - location[0] + WallpaperCapture.shiftX * scale
         val top = (screenHeight - scaledHeight) / 2f - location[1] + WallpaperCapture.shiftY * scale
-        frame.set(left, top, left + scaledWidth, top + scaledHeight)
+        val bounds = subject.area
+        frame.set(
+            left + bounds.left * scaledWidth,
+            top + bounds.top * scaledHeight,
+            left + bounds.right * scaledWidth,
+            top + bounds.bottom * scaledHeight
+        )
         paint.alpha = (alpha * OPAQUE).roundToInt()
         updateFilter()
         if (clip) {
             canvas.save()
             canvas.clipRect(0f, 0f, view.width.toFloat(), view.height.toFloat())
         }
-        canvas.drawBitmap(bitmap, null, frame, paint)
+        canvas.drawBitmap(subject.bitmap, null, frame, paint)
         if (clip) canvas.restore()
     }
 

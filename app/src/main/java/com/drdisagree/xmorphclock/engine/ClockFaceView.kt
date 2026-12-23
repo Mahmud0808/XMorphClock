@@ -44,6 +44,7 @@ import com.drdisagree.xmorphclock.domain.editor.ItemGroups
 import com.drdisagree.xmorphclock.domain.model.AppWidgetRef
 import com.drdisagree.xmorphclock.domain.model.ClockFace
 import com.drdisagree.xmorphclock.domain.model.ColumnNode
+import com.drdisagree.xmorphclock.domain.model.DepthSubject
 import com.drdisagree.xmorphclock.domain.model.FaceAlign
 import com.drdisagree.xmorphclock.domain.model.FaceBadge
 import com.drdisagree.xmorphclock.domain.model.FaceChangeStyle
@@ -346,7 +347,8 @@ class ClockFaceView(
     private var backdropDimColor = Color.BLACK
     private var dimmedGlass: ComposeShader? = null
     private var dimmedBlend: ComposeShader? = null
-    private var depthBitmap: Bitmap? = null
+    private var depthSubject: DepthSubject? = null
+    private val depthFrame = RectF()
     private var depthOpacity = 0f
     private val depthPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val imagePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -1771,10 +1773,10 @@ class ClockFaceView(
     private var depthBackFace: ClockFace? = null
     private var depthBack = BooleanArray(0)
 
-    fun setDepth(bitmap: Bitmap?, opacity: Float, widgetsFront: Boolean = false) {
+    fun setDepth(subject: DepthSubject?, opacity: Float, widgetsFront: Boolean = false) {
         widgetsAboveDepth = widgetsFront
-        if (depthBitmap === bitmap && depthOpacity == opacity) return
-        depthBitmap = bitmap
+        if (depthSubject == subject && depthOpacity == opacity) return
+        depthSubject = subject
         depthOpacity = opacity.coerceIn(0f, 1f)
         invalidate()
     }
@@ -1792,13 +1794,20 @@ class ClockFaceView(
     }
 
     private fun drawDepth(canvas: Canvas) {
-        val bitmap = depthBitmap ?: return
+        val subject = depthSubject ?: return
         if (backdropFrame.isEmpty) return
         val asleep = max(aodProgress, sleepProgress)
         val alpha = depthOpacity * (if (instantReveal) 1f - asleep else (1f - asleep / DEPTH_FADE).coerceIn(0f, 1f))
         if (alpha <= 0f) return
         depthPaint.alpha = (alpha * OPAQUE).roundToInt()
-        canvas.drawBitmap(bitmap, null, backdropFrame, depthPaint)
+        val area = subject.area
+        depthFrame.set(
+            backdropFrame.left + area.left * backdropFrame.width(),
+            backdropFrame.top + area.top * backdropFrame.height(),
+            backdropFrame.left + area.right * backdropFrame.width(),
+            backdropFrame.top + area.bottom * backdropFrame.height()
+        )
+        canvas.withClip(backdropFrame) { drawBitmap(subject.bitmap, null, depthFrame, depthPaint) }
     }
 
     fun setBackdropFrame(frame: RectF) {

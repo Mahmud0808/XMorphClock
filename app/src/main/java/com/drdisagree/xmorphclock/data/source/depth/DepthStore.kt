@@ -5,11 +5,13 @@ import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.core.content.edit
+import com.drdisagree.xmorphclock.data.mapper.FrameAreaMapper
 import com.drdisagree.xmorphclock.data.source.PrefKeys
 import com.drdisagree.xmorphclock.data.source.WallpaperContract
 import com.drdisagree.xmorphclock.data.source.XposedServiceSource
 import com.drdisagree.xmorphclock.domain.model.DepthSettings
 import com.drdisagree.xmorphclock.domain.model.DepthStatus
+import com.drdisagree.xmorphclock.domain.model.DepthSubject
 import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,30 +28,49 @@ class DepthStore(context: Context) {
             prefs.getBoolean(PrefKeys.DEPTH_WIDGETS_FRONT, true)
         )
     )
-    private val subjectState = MutableStateFlow<Bitmap?>(null)
+    private val subjectState = MutableStateFlow<DepthSubject?>(null)
     private val statusState = MutableStateFlow(if (settingsState.value.enabled) DepthStatus.WAITING else DepthStatus.OFF)
 
     val status: StateFlow<DepthStatus> = statusState.asStateFlow()
 
     val settings: StateFlow<DepthSettings> = settingsState.asStateFlow()
-    val subject: StateFlow<Bitmap?> = subjectState.asStateFlow()
+    val subject: StateFlow<DepthSubject?> = subjectState.asStateFlow()
 
     val key: String?
         get() = prefs.getString(PrefKeys.DEPTH_KEY, null)
+
+    val isOutdated: Boolean
+        get() = prefs.contains(PrefKeys.DEPTH_KEY) && !prefs.contains(PrefKeys.DEPTH_AREA)
 
     init {
         XposedServiceSource.addBindListener { pushSettings() }
     }
 
     fun loadPreview() {
-        if (subjectState.value == null && preview.isFile) subjectState.value = BitmapFactory.decodeFile(preview.path)
+        if (subjectState.value == null) subjectState.value = readPreview()
         if (subjectState.value != null && settingsState.value.enabled) statusState.value = DepthStatus.READY
     }
 
+    private fun readPreview(): DepthSubject? {
+        val area = FrameAreaMapper.fromText(prefs.getString(PrefKeys.DEPTH_AREA, null)) ?: return null
+        if (!preview.isFile) return null
+        return BitmapFactory.decodeFile(preview.path)?.let { DepthSubject(it, area) }
+    }
+
+    private fun dropLegacy() {
+        if (!isOutdated) return
+        XposedServiceSource.deleteFile(WallpaperContract.LEGACY_DEPTH_FILE)
+        XposedServiceSource.edit { it.remove(PrefKeys.LEGACY_DEPTH_STAMP) }
+    }
+
     fun clear() {
+        dropLegacy()
         preview.delete()
         subjectState.value = null
-        prefs.edit { remove(PrefKeys.DEPTH_KEY) }
+        prefs.edit {
+            remove(PrefKeys.DEPTH_KEY)
+            remove(PrefKeys.DEPTH_AREA)
+        }
         XposedServiceSource.deleteFile(WallpaperContract.DEPTH_FILE)
         XposedServiceSource.edit { it.remove(PrefKeys.DEPTH_STAMP) }
     }
@@ -82,15 +103,21 @@ class DepthStore(context: Context) {
         pushSettings()
     }
 
-    fun save(key: String, previewSubject: Bitmap, lockSubject: Bitmap?) {
-        preview.outputStream().use { previewSubject.compress(Bitmap.CompressFormat.PNG, FULL_QUALITY, it) }
-        subjectState.value = previewSubject
+    fun save(key: String, subject: DepthSubject, scale: Float) {
+        dropLegacy()
+        preview.outputStream().use { subject.bitmap.compress(Bitmap.CompressFormat.PNG, FULL_QUALITY, it) }
+        val previewArea = subject.area.zoomed(scale)
+        subjectState.value = DepthSubject(subject.bitmap, previewArea)
         statusState.value = DepthStatus.READY
-        val written = lockSubject != null && XposedServiceSource.writeFile(WallpaperContract.DEPTH_FILE) {
-            lockSubject.compress(Bitmap.CompressFormat.PNG, FULL_QUALITY, it)
+        val written = XposedServiceSource.writeFile(WallpaperContract.DEPTH_FILE) { output ->
+            preview.inputStream().use { it.copyTo(output) }
         }
-        prefs.edit { putString(PrefKeys.DEPTH_KEY, key) }
+        prefs.edit {
+            putString(PrefKeys.DEPTH_KEY, key)
+            putString(PrefKeys.DEPTH_AREA, FrameAreaMapper.toText(previewArea))
+        }
         XposedServiceSource.edit {
+            it.putString(PrefKeys.DEPTH_AREA, FrameAreaMapper.toText(subject.area))
             if (written) it.putLong(PrefKeys.DEPTH_STAMP, System.currentTimeMillis()) else it.remove(PrefKeys.DEPTH_STAMP)
         }
     }

@@ -52,6 +52,8 @@ class WallpaperSource(private val context: Context) {
         bitmap
     }
 
+    fun hasFrame(): Boolean = frameFile.isFile
+
     suspend fun lastFrame(): Bitmap? = withContext(Dispatchers.IO) {
         if (frameFile.isFile) BitmapFactory.decodeFile(frameFile.path) else null
     }

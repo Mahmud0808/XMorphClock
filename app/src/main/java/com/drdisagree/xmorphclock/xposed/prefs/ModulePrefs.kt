@@ -13,12 +13,14 @@ import android.os.Looper
 import android.os.UserManager
 import androidx.core.content.ContextCompat
 import com.drdisagree.xmorphclock.data.mapper.CalendarJsonMapper
+import com.drdisagree.xmorphclock.data.mapper.FrameAreaMapper
 import com.drdisagree.xmorphclock.data.mapper.LyricsTuningJsonMapper
 import com.drdisagree.xmorphclock.data.mapper.WeatherJsonMapper
 import com.drdisagree.xmorphclock.data.source.ClockFaces
 import com.drdisagree.xmorphclock.data.source.PrefKeys
 import com.drdisagree.xmorphclock.data.source.RemotePrefsContract
 import com.drdisagree.xmorphclock.domain.model.CalendarEvent
+import com.drdisagree.xmorphclock.domain.model.FrameArea
 import com.drdisagree.xmorphclock.domain.model.LyricsTuning
 import com.drdisagree.xmorphclock.domain.model.WeatherSnapshot
 import com.drdisagree.xmorphclock.xposed.hook.HookEnv
@@ -78,6 +80,9 @@ object ModulePrefs {
 
     val depthStamp: Long
         get() = long(PrefKeys.DEPTH_STAMP, 0L)
+
+    val depthArea: FrameArea?
+        get() = FrameAreaMapper.fromText(string(PrefKeys.DEPTH_AREA))
 
     val depthOpacity: Float
         get() = float(PrefKeys.DEPTH_OPACITY, 1f)

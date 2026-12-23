@@ -1,7 +1,7 @@
 package com.drdisagree.xmorphclock.xposed.clock
 
-import android.graphics.Bitmap
 import android.view.View
+import com.drdisagree.xmorphclock.domain.model.DepthSubject
 import com.drdisagree.xmorphclock.engine.ClockFaceView
 import com.drdisagree.xmorphclock.xposed.signal.ClockSignals
 import java.util.Collections
@@ -12,7 +12,7 @@ internal object DepthOverlay {
     private val views: MutableSet<View> = Collections.newSetFromMap(WeakHashMap())
     private var listening = false
 
-    var subject: Bitmap? = null
+    var subject: DepthSubject? = null
         private set
     var opacity = 1f
         private set
@@ -20,8 +20,8 @@ internal object DepthOverlay {
         private set
     var windowSize = 0 to 0
 
-    fun update(bitmap: Bitmap?, alpha: Float, widgetsFront: Boolean) {
-        subject = bitmap
+    fun update(next: DepthSubject?, alpha: Float, widgetsFront: Boolean) {
+        subject = next
         opacity = alpha
         inClock = widgetsFront
         invalidate()
@@ -39,9 +39,9 @@ internal object DepthOverlay {
     fun drawsInClock(): Boolean = inClock || views.any { (it as? ClockFaceView)?.face?.depthBehind != null }
 
     fun describe(): String {
-        val bitmap = subject ?: return "none"
+        val bitmap = subject?.bitmap ?: return "none"
         val attached = views.count { it.isAttachedToWindow }
-        return "${bitmap.width}x${bitmap.height} opacity=$opacity layers=$attached/${views.size} ${ScrimTracker.describe()}"
+        return "${bitmap.width}x${bitmap.height} ${bitmap.config} opacity=$opacity layers=$attached/${views.size} ${ScrimTracker.describe()}"
     }
 
     private fun invalidate() {
