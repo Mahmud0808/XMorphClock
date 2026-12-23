@@ -25,16 +25,7 @@ XMorph Clock replaces the stock lockscreen clock with beautiful, animated clock 
 
 ## Supported phones and ROMs
 
-XMorph Clock works on Google Pixel phones running stock Android, and on custom ROMs that keep Google's lockscreen.
-
-| Android version | Supported |
-|---|---|
-| Android 17 | ✅ Yes |
-| Android 16 | ✅ Yes |
-| Android 15 | ✅ Yes |
-| Android 14 | ✅ Yes |
-| Android 13 | ✅ Yes |
-| Android 12 | ✅ Yes |
+XMorph Clock works on **Android 12 to 17**, on Google Pixel phones running stock Android and on custom ROMs that keep Google's lockscreen.
 
 On Android 12, the glass look is replaced by a simpler translucent style, because the system can't render it.
 
