@@ -27,5 +27,10 @@ internal object HomeClockContract {
     const val CODE_POSITION = IBinder.FIRST_CALL_TRANSACTION + 4
     const val SYSTEMUI = "com.android.systemui"
     val PROVIDER = ComponentName(BuildConfig.APPLICATION_ID, HomeClockWidgetProvider::class.java.name)
-    val LAUNCHERS = listOf("com.google.android.apps.nexuslauncher", "com.android.launcher3", "app.lawnchair")
+    val LAUNCHERS = listOf(
+        "com.google.android.apps.nexuslauncher",
+        "com.android.launcher3",
+        "com.motorola.launcher3",
+        "app.lawnchair",
+    )
 }
