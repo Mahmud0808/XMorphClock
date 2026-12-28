@@ -16,6 +16,7 @@ import com.drdisagree.xmorphclock.xposed.hook.isVisibleOnScreen
 import com.drdisagree.xmorphclock.xposed.hook.onEachPreDrawGate
 import com.drdisagree.xmorphclock.xposed.prefs.ModulePrefs
 import com.drdisagree.xmorphclock.xposed.report.HookReporter
+import com.drdisagree.xmorphclock.xposed.signal.ClockSignals
 import com.drdisagree.xmorphclock.xposed.systemui.ClockViewModelTracker
 import java.lang.ref.WeakReference
 import java.lang.reflect.Field
@@ -61,6 +62,11 @@ class ClockSectionAdapter : ClockAdapter {
     private var scanUntil = 0L
     private var lastCancel = 0L
     private var smartspace: WeakReference<View>? = null
+    private var motoViews = emptyList<WeakReference<View>>()
+    private var motoDetected = false
+    private var lastMotoScan = 0L
+    private var lastMotoLog = 0L
+    private val motoShown = WeakHashMap<View, Int>()
     private val cardLocation = IntArray(2)
     private val slotLocation = IntArray(2)
     private var watchedRoot: WeakReference<ViewGroup>? = null
@@ -146,7 +152,10 @@ class ClockSectionAdapter : ClockAdapter {
         watchedRoot = WeakReference(root)
         extras = emptyList()
         root.onEachPreDrawGate {
-            if (host.isEnabled && !root.isVisibleOnScreen()) return@onEachPreDrawGate true
+            // Motorola may hide the whole clock section, which would make
+            // isVisibleOnScreen() false forever and starve enforcement.
+            val motoChanged = enforceMotorola(host, root)
+            if (host.isEnabled && !root.isVisibleOnScreen()) return@onEachPreDrawGate !motoChanged
             val detached = extras.any { it.get()?.isAttachedToWindow != true }
             val now = SystemClock.uptimeMillis()
             val searching = extras.size < EXPECTED_EXTRAS && now < scanUntil
@@ -157,7 +166,7 @@ class ClockSectionAdapter : ClockAdapter {
                 if (found.size != extras.size) HookEnv.log("Smartspace extras: ${found.size}")
                 extras = found.map { WeakReference(it) }
             }
-            val changed = host.isEnabled && enforce(host, root)
+            val changed = (host.isEnabled && enforce(host, root)) || motoChanged
             extras.forEach { ref ->
                 val view = ref.get() ?: return@forEach
                 if (host.isEnabled) {
@@ -206,6 +215,146 @@ class ClockSectionAdapter : ClockAdapter {
             HookEnv.log("Stock clock re-added, replaced")
         }
         return changed
+    }
+
+    /**
+     * Motorola's personalize plugin occupies the AOSP clock frame
+     * (lockscreen_clock_view_large measured 0x0) and shows its own clock
+     * (cf_time inside clock_face_layout_container), so SystemUI never
+     * toggles our slot visible and the swapped-in clock is never drawn.
+     * Only acts when the plugin's views are actually present, so
+     * Pixel/AOSP behaviour is untouched.
+     */
+    private fun enforceMotorola(host: ClockHost, root: ViewGroup): Boolean {
+        val now = SystemClock.uptimeMillis()
+        val interval = if (motoDetected) MOTO_RESCAN_MS else RESCAN_MS
+        if (now - lastMotoScan > interval) {
+            lastMotoScan = now
+            val found = collectMotorola(root.rootView as? ViewGroup ?: root, motorolaIds(root))
+            HookReporter.count("motoScans")
+            if (found.isNotEmpty()) HookReporter.count("motoDetectedViews")
+            if (found.isNotEmpty() && !motoDetected) HookEnv.log("Motorola clock plugin detected: ${found.size} views")
+            motoDetected = found.isNotEmpty()
+            motoViews = found.map { WeakReference(it) }
+        }
+        if (!host.isEnabled) {
+            restoreMotorola()
+            return false
+        }
+        var changed = false
+        val large = ClockSignals.isLargeClock()
+        val target = large?.let { slots[slotIndex(it)] }
+        motoViews.forEach { ref ->
+            val view = ref.get() ?: return@forEach
+            if (target != null && isAncestorOf(view, target)) {
+                // The plugin container wraps our slot: unfold it instead of hiding.
+                if (unfold(view)) changed = true
+            } else if (view.visibility != View.GONE) {
+                view.visibility = View.GONE
+                hidden[view] = true
+                changed = true
+            }
+        }
+        // Never fight the module's own sleep/AOD state.
+        if (ClockSignals.isAsleep || large == null || target == null || target.parent == null) return changed
+        val other = slots[slotIndex(!large)]
+        if (other != null && other.parent != null && other.visibility != View.GONE) {
+            other.visibility = View.GONE
+            changed = true
+        }
+        var ancestor: View? = target
+        while (ancestor != null) {
+            if (ancestor.visibility != View.VISIBLE) {
+                if (!motoShown.containsKey(ancestor)) motoShown[ancestor] = ancestor.visibility
+                ancestor.visibility = View.VISIBLE
+                changed = true
+            }
+            if (unfold(ancestor)) changed = true
+            ancestor = ancestor.parent as? View
+        }
+        if (changed) {
+            HookReporter.count("motorolaEnforced")
+            HookReporter.count("motoForced")
+            val nowMs = SystemClock.uptimeMillis()
+            if (nowMs - lastMotoLog > MOTO_LOG_MS) {
+                lastMotoLog = nowMs
+                HookEnv.log("Moto enforce: detected=$motoDetected views=${motoViews.size} large=$large slotShown=${target.isShown} ancestors=${ancestorState(target)}")
+            }
+        }
+        return changed
+    }
+
+    /** Give a collapsed (0-sized) container room to lay out again. */
+    private fun unfold(view: View): Boolean {
+        val params = view.layoutParams ?: return false
+        var changed = false
+        if (params.width == 0 && view.width == 0) {
+            params.width = ViewGroup.LayoutParams.MATCH_PARENT
+            changed = true
+        }
+        if (params.height == 0 && view.height == 0) {
+            params.height = ViewGroup.LayoutParams.WRAP_CONTENT
+            changed = true
+        }
+        if (changed) view.requestLayout()
+        return changed
+    }
+
+    private fun isAncestorOf(maybeAncestor: View, view: View): Boolean {
+        var current: View? = view.parent as? View
+        while (current != null) {
+            if (current === maybeAncestor) return true
+            current = current.parent as? View
+        }
+        return false
+    }
+
+    private fun restoreMotorola() {
+        motoViews.forEach { ref ->
+            val view = ref.get() ?: return@forEach
+            if (hidden.remove(view) != null && view.isGone) view.visibility = View.VISIBLE
+        }
+        motoShown.entries.toList().forEach { (view, visibility) -> view.visibility = visibility }
+        motoShown.clear()
+    }
+
+    @SuppressLint("DiscouragedApi")
+    private fun motorolaIds(root: ViewGroup): Set<Int> = MOTOROLA_IDS
+        .map { root.resources.getIdentifier(it, ID_TYPE, root.context.packageName) }
+        .filter { it != 0 }
+        .toSet()
+
+    private fun collectMotorola(group: ViewGroup, ids: Set<Int>): List<View> {
+        val found = mutableListOf<View>()
+        for (index in 0 until group.childCount) {
+            val child = group.getChildAt(index)
+            if (isMotorolaClockView(child, ids)) found += child
+            if (child is ViewGroup) found += collectMotorola(child, ids)
+        }
+        return found
+    }
+
+    private fun isMotorolaClockView(view: View, ids: Set<Int>): Boolean {
+        if (view.id in ids) return true
+        val name = view.javaClass.name
+        if (name.startsWith(MOTOROLA_PLUGIN_PREFIX)) return true
+        // Plugin views carry ids from com.motorola.personalize resources,
+        // so match by entry name instead of resolved id value.
+        if (view.id != View.NO_ID) {
+            val entry = runCatching { view.resources.getResourceEntryName(view.id) }.getOrNull()
+            if (entry in MOTOROLA_IDS) return true
+        }
+        return false
+    }
+
+    private fun ancestorState(view: View): String {
+        val parts = mutableListOf<String>()
+        var current: View? = view
+        while (current != null && parts.size < 8) {
+            parts += "${current.javaClass.simpleName}:${current.visibility}:${current.width}x${current.height}"
+            current = current.parent as? View
+        }
+        return parts.joinToString(">")
     }
 
     @SuppressLint("DiscouragedApi")
@@ -291,6 +440,7 @@ class ClockSectionAdapter : ClockAdapter {
         }
         hidden.keys.toList().forEach { view -> if (view.isGone) view.isVisible = true }
         hidden.clear()
+        restoreMotorola()
     }
 
     private fun ensureDepthLayer(parent: ViewGroup) {
@@ -354,6 +504,10 @@ private val HIDDEN_IDS = listOf(
 )
 private const val SMARTSPACE_ID = "bc_smartspace_view"
 private val CLOCK_IDS = listOf("lockscreen_clock_view", "lockscreen_clock_view_large")
+private val MOTOROLA_IDS = listOf("cf_time", "clock_face_layout_container")
+private const val MOTOROLA_PLUGIN_PREFIX = "com.motorola.personalize."
+private const val MOTO_LOG_MS = 5_000L
+private const val MOTO_RESCAN_MS = 2_000L
 private const val ID_TYPE = "id"
 private const val SMARTSPACE_GAP_DP = 8f
 private const val PADDING_SLACK = 2
